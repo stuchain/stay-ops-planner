@@ -28,7 +28,10 @@ export const moneyRouter = createTRPCRouter({
   updateRow: operatorProcedure
     .input(
       z.object({
-        target: z.union([z.object({ bookingId: z.string().min(1) }), z.object({ entryId: z.string().min(1) })]),
+        target: z.union([
+          z.object({ bookingId: z.string().min(1).max(200) }),
+          z.object({ entryId: z.string().min(1).max(200) }),
+        ]),
         expectedVersion: version,
         patch: LedgerPatchSchema,
       }),
@@ -50,7 +53,7 @@ export const moneyRouter = createTRPCRouter({
   editManualRow: operatorProcedure
     .input(
       z.object({
-        entryId: z.string().min(1),
+        entryId: z.string().min(1).max(200),
         expectedVersion: version,
         month: month.optional(),
         label: label.optional(),
@@ -59,7 +62,7 @@ export const moneyRouter = createTRPCRouter({
     .mutation(({ ctx, input }) => editManualLedgerRow({ ...input, actorUserId: ctx.user.userId })),
 
   deleteManualRow: operatorProcedure
-    .input(z.object({ entryId: z.string().min(1), expectedVersion: version }))
+    .input(z.object({ entryId: z.string().min(1).max(200), expectedVersion: version }))
     .mutation(({ ctx, input }) => deleteManualLedgerRow({ ...input, actorUserId: ctx.user.userId })),
 
   /** A year's tax brackets for the Dev mode editor (admins only). */

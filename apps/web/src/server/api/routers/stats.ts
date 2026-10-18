@@ -11,7 +11,7 @@ import { buildStatistics } from "@/server/useCases/statistics";
 import { createTRPCRouter, operatorProcedure } from "../trpc";
 
 const year = z.number().int().min(2000).max(2100);
-const id = z.string().min(1);
+const id = z.string().min(1).max(200);
 
 export const statsRouter = createTRPCRouter({
   /** Every statistic for a year against the one before; `toDate` cuts both at today's day. */

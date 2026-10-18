@@ -1,0 +1,46 @@
+# Turn off two-step sign-in for one account on the production database, when its phone is lost.
+# Trigger manually only — uses the `production` environment secret DATABASE_URL. The password still applies.
+
+name: Turn off two-step sign-in
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: Email of the account
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: disable-two-step
+  cancel-in-progress: false
+
+jobs:
+  disable:
+    name: turn off two-step sign-in
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+    steps:
+      # The repository is public, so its logs are too. A job `env:` value is printed in every step's header
+      # before any mask exists, so the e-mail is read from the event file, masked, and only then exported.
+      - name: Mask the e-mail in the log
+        run: |
+          email="$(jq -r '.inputs.email' "$GITHUB_EVENT_PATH")"
+          echo "::add-mask::$email"
+          echo "TWO_STEP_EMAIL=$email" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-node-pnpm
+
+      - name: Generate Prisma client
+        run: pnpm --filter @stay-ops/db generate
+
+      - name: Turn off two-step sign-in
+        run: pnpm --filter @stay-ops/db run disable-two-step

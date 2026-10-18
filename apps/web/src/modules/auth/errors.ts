@@ -10,6 +10,8 @@ export type ApiErrorEnvelope = {
 export type AuthErrorCode =
   | "VALIDATION_ERROR"
   | "INVALID_CREDENTIALS"
+  | "TWO_STEP_REQUIRED"
+  | "WRONG_CODE"
   | "UNAUTHORIZED"
   | "FORBIDDEN"
   | "ACCOUNT_DISABLED"

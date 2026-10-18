@@ -40,8 +40,8 @@ export const calendarRouter = createTRPCRouter({
         placements: z
           .array(
             z.object({
-              bookingId: z.string().min(1),
-              roomId: z.string().min(1),
+              bookingId: z.string().min(1).max(200),
+              roomId: z.string().min(1).max(200),
               expectedVersion: z.number().int().nonnegative(),
             }),
           )

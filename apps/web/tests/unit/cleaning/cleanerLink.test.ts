@@ -94,4 +94,14 @@ describe("one cleaner in two places (E4-5)", () => {
     ]);
     expect(result.size).toBe(0);
   });
+
+  it("stops a link made under an earlier generation, and accepts older links as generation 0", () => {
+    const now = NOW;
+    const old = createCleanerToken(DAY, now).token;
+    const fresh = createCleanerToken(DAY, now, 1).token;
+    expect(verifyCleanerToken(old, now, 0)).toMatchObject({ ok: true });
+    expect(verifyCleanerToken(old, now, 1)).toEqual({ ok: false, reason: "expired" });
+    expect(verifyCleanerToken(fresh, now, 1)).toMatchObject({ ok: true, day: DAY });
+    expect(verifyCleanerToken(fresh, now, 2)).toEqual({ ok: false, reason: "expired" });
+  });
 });

@@ -41,6 +41,7 @@ vi.mock("@/api/client", () => {
         remove: mutation("remove"),
         restore: mutation("restore"),
         createLink: mutation("createLink"),
+        cancelLinks: mutation("cancelLinks"),
       },
     }),
   };

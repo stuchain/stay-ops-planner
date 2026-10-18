@@ -30,7 +30,7 @@ const messageSlot = z.object({
   kind: z.enum(MESSAGE_KINDS),
   lang: z.enum(MESSAGE_LANGUAGES),
   /** An apartment's id, or null for all apartments. */
-  roomId: z.string().min(1).nullable(),
+  roomId: z.string().min(1).max(200).nullable(),
 });
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
@@ -46,7 +46,7 @@ export const devRouter = createTRPCRouter({
     update: adminProcedure
       .input(
         z.object({
-          id: z.string().min(1),
+          id: z.string().min(1).max(200),
           patch: z
             .object({
               name: z.string().trim().min(1).max(60),
@@ -61,7 +61,7 @@ export const devRouter = createTRPCRouter({
       .mutation(({ ctx, input }) => updateApartment({ ...input, actorUserId: ctx.user.userId })),
 
     reorder: adminProcedure
-      .input(z.object({ ids: z.array(z.string().min(1)).min(1) }))
+      .input(z.object({ ids: z.array(z.string().min(1).max(200)).min(1) }))
       .mutation(({ ctx, input }) => reorderApartments({ ids: input.ids, actorUserId: ctx.user.userId })),
   }),
 
@@ -73,11 +73,15 @@ export const devRouter = createTRPCRouter({
       .mutation(({ ctx, input }) => saveHosthubToken({ ...input, actorUserId: ctx.user.userId })),
 
     runs: adminProcedure
-      .input(z.object({ cursor: z.string().min(1).optional(), limit: z.number().int().min(1).max(100).optional() }))
+      .input(
+        z.object({ cursor: z.string().min(1).max(200).optional(), limit: z.number().int().min(1).max(100).optional() }),
+      )
       .query(({ input }) => listSyncRuns(input)),
 
     errors: adminProcedure
-      .input(z.object({ cursor: z.string().min(1).optional(), limit: z.number().int().min(1).max(100).optional() }))
+      .input(
+        z.object({ cursor: z.string().min(1).max(200).optional(), limit: z.number().int().min(1).max(100).optional() }),
+      )
       .query(({ input }) => listImportErrors(input)),
 
     sync: adminProcedure
@@ -115,7 +119,7 @@ export const devRouter = createTRPCRouter({
 
     /** Every apartment for one booking with each rule's contribution. `config` tries unsaved rules. */
     debug: adminProcedure
-      .input(z.object({ bookingId: z.string().min(1), config: recommenderConfigSchema.optional() }))
+      .input(z.object({ bookingId: z.string().min(1).max(200), config: recommenderConfigSchema.optional() }))
       .query(({ input }) => rankBooking(input.bookingId, input.config)),
   }),
 });

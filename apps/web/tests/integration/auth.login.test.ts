@@ -135,4 +135,43 @@ describe("auth.login", () => {
     expect(await attempt("192.0.2.44", password)).toBe(200);
     await prisma.loginAttempt.deleteMany({ where: { email: target } });
   });
+
+  it("asks an account with two-step sign-in for the code, refuses a wrong or reused one", async () => {
+    const { startTwoStepSetup, confirmTwoStepSetup } = await import("../../src/modules/auth/twoStep");
+    const { totpCode, totpStep } = await import("../../src/modules/auth/totp");
+    const target = "two-step@example.com";
+    await prisma.loginAttempt.deleteMany({ where: { email: target } });
+    const u = await prisma.user.upsert({
+      where: { email: target },
+      update: { passwordHash: await bcrypt.hash(password, 4), isActive: true, role: "admin" },
+      create: { email: target, passwordHash: await bcrypt.hash(password, 4), isActive: true, role: "admin" },
+    });
+    await prisma.setting.deleteMany({ where: { key: { in: [`twoStep:${u.id}`, `twoStepSetup:${u.id}`] } } });
+    const earlier = new Date(Date.now() - 120_000);
+    const { secret } = await startTwoStepSetup(u.id, target, earlier);
+    await confirmTwoStepSetup(u.id, totpCode(secret, totpStep(earlier)), earlier);
+
+    const attempt = async (code?: string) => {
+      const res = await POST_LOGIN(
+        new Request("http://localhost/api/auth/login", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.50" },
+          body: JSON.stringify(code === undefined ? { email: target, password } : { email: target, password, code }),
+        }),
+      );
+      const json = (await res.json().catch(() => null)) as { error?: { code?: string } } | null;
+      return { status: res.status, code: json?.error?.code, cookie: res.headers.get("set-cookie") };
+    };
+
+    expect(await attempt()).toMatchObject({ status: 401, code: "TWO_STEP_REQUIRED", cookie: null });
+    expect(await attempt("000000")).toMatchObject({ status: 401, code: "WRONG_CODE", cookie: null });
+    const now = totpCode(secret, totpStep(new Date()));
+    const ok = await attempt(now);
+    expect(ok.status).toBe(200);
+    expect(ok.cookie).toContain("=");
+    expect(await attempt(now)).toMatchObject({ status: 401, code: "WRONG_CODE" });
+    // The wrong code counted as a failed sign-in; asking for the code did not.
+    await prisma.setting.deleteMany({ where: { key: `twoStep:${u.id}` } });
+    await prisma.loginAttempt.deleteMany({ where: { email: target } });
+  });
 });

@@ -51,8 +51,11 @@ describe("SettingsScreen", () => {
     expect(screen.getByText("Γλώσσα · Ελληνικά")).toBeTruthy();
     expect(screen.getByText("Σύνδεση με το Hosthub")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ενημέρωση τώρα" })).toBeTruthy();
-    // "Excel" is the file's name, as on the money screen ("Σαν το Excel").
-    expect(latinWords(container.textContent ?? "", ["English", "Excel"])).toEqual([]);
+    // "Excel" is the file's name, as on the money screen ("Σαν το Excel"); the authenticator apps are named as
+    // they appear in the app stores.
+    expect(
+      latinWords(container.textContent ?? "", ["English", "Excel", "Google", "Microsoft", "Authenticator", "iPhone"]),
+    ).toEqual([]);
     expect(screen.getByText("Οικογένεια")).toBeTruthy();
     expect(screen.getByText("Διαμερίσματα από το Excel ημερολόγιο")).toBeTruthy();
     expect(screen.queryByText(/stelios@example\.com/)).toBeNull();

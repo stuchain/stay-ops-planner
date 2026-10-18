@@ -131,11 +131,13 @@ export async function ensureTurnoversBetween(from: IsoDate, to: IsoDate): Promis
 export async function loadTurnovers(
   from: IsoDate,
   days: number,
-  opts: { includeCancelled: boolean },
+  opts: { includeCancelled: boolean; readOnly?: boolean },
   now = new Date(),
 ): Promise<TurnoverList> {
   const to = addDays(from, days);
-  await ensureTurnoversBetween(from, to);
+  // A family (read-only) account only looks: the missing automatic cleanings are made when someone who may
+  // change things opens the screen, or by the sync.
+  if (!opts.readOnly) await ensureTurnoversBetween(from, to);
   const where: Prisma.CleaningTaskWhereInput = { plannedStart: { gte: dayStart(from), lt: dayStart(to) } };
 
   const [rows, cancelledCount, rooms] = await Promise.all([
@@ -677,7 +679,11 @@ export type CleaningCalendar = {
 };
 
 /** Everything the cleaning calendar shows from `from`: apartments, the stays in them, and the cleanings. */
-export async function loadCleaningCalendar(from: IsoDate, now = new Date()): Promise<CleaningCalendar> {
+export async function loadCleaningCalendar(
+  from: IsoDate,
+  now = new Date(),
+  opts: { readOnly?: boolean } = {},
+): Promise<CleaningCalendar> {
   const to = addDays(from, CALENDAR_DAYS);
   const [rooms, assignments, list, recent] = await Promise.all([
     listCalendarRooms(),
@@ -695,7 +701,7 @@ export async function loadCleaningCalendar(from: IsoDate, now = new Date()): Pro
         booking: { select: { id: true, guestName: true, ...partySelect } },
       },
     }),
-    loadTurnovers(from, CALENDAR_DAYS, { includeCancelled: false }, now),
+    loadTurnovers(from, CALENDAR_DAYS, { includeCancelled: false, readOnly: opts.readOnly ?? false }, now),
     prisma.cleaningTask.findMany({
       where: { assigneeName: { not: null } },
       orderBy: { updatedAt: "desc" },

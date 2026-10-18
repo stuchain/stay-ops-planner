@@ -96,6 +96,14 @@ export function dropOtherUsersCache(userId: string) {
 }
 
 /**
+ * The sign-in page: whoever reaches it is signed out (or their session ran out), so the copies kept in this browser
+ * go. Unlike `clearOfflineCache` it leaves saving on, for the session about to start in this same page.
+ */
+export function dropStoredCopies() {
+  removeKeys();
+}
+
+/**
  * Sign-out (or somebody else signing in): forget every kept answer, in memory and in storage, so the next person
  * on the computer cannot see bookings.
  */

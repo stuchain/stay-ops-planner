@@ -11,6 +11,7 @@ import { Skeleton } from "@/ui/Skeleton";
 import { HosthubTokenCard } from "@/features/dev/HosthubScreen";
 import { CalendarFeedCard } from "./CalendarFeedCard";
 import { EmailCard } from "./EmailCard";
+import { TwoStepCard } from "./TwoStepCard";
 import { DevModeCard } from "./DevModeCard";
 import { FamilyCard } from "./FamilyCard";
 import { HosthubCard } from "./HosthubCard";
@@ -55,6 +56,7 @@ export function SettingsScreen() {
           <LanguageCard locale={me.data.locale === "en" ? "en" : "el"} />
           {me.data.role === "admin" ? (
             <>
+              <TwoStepCard />
               <ThemeCard theme={toTheme(me.data.theme)} />
               <HosthubCard canRefresh />
               <HosthubTokenCard />

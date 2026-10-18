@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
+import { dropStoredCopies } from "@/api/offlineCache";
 import { safeNextPath } from "./safeNextPath";
 
 type ApiBody = { error?: { code?: string; details?: { retryAfterSeconds?: number } } } | null;
@@ -31,6 +32,10 @@ function useOnline(): boolean {
 }
 
 export function LoginForm() {
+  // A session that simply ran out leaves the offline copy of Today and Calendar (guest names) in this browser.
+  useEffect(() => {
+    dropStoredCopies();
+  }, []);
   const t = useTranslations("login");
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -39,11 +44,15 @@ export function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  /** Shown once the server asks for the two-step code (the password was right). */
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const formId = useId();
   const emailId = `${formId}-email`;
   const passwordId = `${formId}-password`;
+  const codeId = `${formId}-code`;
   const errorId = `${formId}-error`;
 
   async function onSubmit(e: FormEvent) {
@@ -59,16 +68,21 @@ export function LoginForm() {
         method: "POST",
         headers: { "content-type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify(needsCode ? { email, password, code } : { email, password }),
       });
       const json = (await res.json().catch(() => null)) as ApiBody;
       if (!res.ok) {
-        const code = json?.error?.code;
-        if (code === "RATE_LIMITED") {
+        const errorCode = json?.error?.code;
+        if (errorCode === "RATE_LIMITED") {
           setError(t("locked", { minutes: waitMinutes(json?.error?.details?.retryAfterSeconds) }));
-        } else if (code === "INVALID_CREDENTIALS") {
+        } else if (errorCode === "TWO_STEP_REQUIRED") {
+          setNeedsCode(true);
+        } else if (errorCode === "WRONG_CODE") {
+          setError(t("wrongCode"));
+          setCode("");
+        } else if (errorCode === "INVALID_CREDENTIALS") {
           setError(t("wrongCredentials"));
-        } else if (code === "ACCOUNT_DISABLED") {
+        } else if (errorCode === "ACCOUNT_DISABLED") {
           setError(t("disabled"));
         } else {
           setError(t("failed"));
@@ -94,7 +108,11 @@ export function LoginForm() {
           <p className="text-text-muted text-base">{t("subtitle")}</p>
         </div>
         {online ? null : (
-          <p className="bg-warning-soft text-warning-text rounded-sm p-3 text-base" role="status" data-testid="login-offline">
+          <p
+            className="bg-warning-soft text-warning-text rounded-sm p-3 text-base"
+            role="status"
+            data-testid="login-offline"
+          >
             {t("offline")}
           </p>
         )}
@@ -132,6 +150,30 @@ export function LoginForm() {
             aria-describedby={error ? errorId : undefined}
           />
         </div>
+        {needsCode ? (
+          <div className="flex flex-col gap-2">
+            <label htmlFor={codeId} className="text-base font-semibold">
+              {t("code")}
+            </label>
+            <input
+              id={codeId}
+              data-testid="login-code"
+              className={field}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9 ]*"
+              maxLength={7}
+              autoFocus
+              value={code}
+              onChange={(ev) => setCode(ev.target.value)}
+              required
+              aria-describedby={`${codeId}-hint`}
+            />
+            <p id={`${codeId}-hint`} className="text-text-muted text-sm">
+              {t("codeHint")}
+            </p>
+          </div>
+        ) : null}
         {error ? (
           <p
             id={errorId}

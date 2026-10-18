@@ -41,6 +41,8 @@ function httpCodeFor(code: DomainErrorCode): TRPCError["code"] {
     case "INVALID_STAY":
     case "WRONG_PASSWORD":
     case "PASSWORD_TOO_SHORT":
+    case "WRONG_CODE":
+    case "TWO_STEP_SETUP_EXPIRED":
       return "BAD_REQUEST";
     case "TOO_MANY_REQUESTS":
       return "TOO_MANY_REQUESTS";

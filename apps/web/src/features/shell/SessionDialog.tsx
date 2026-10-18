@@ -13,7 +13,7 @@ import { Button } from "@/ui/Button";
 /** How long before the 12-hour end the person is asked to sign in again. */
 export const WARN_BEFORE_END_MS = 5 * 60 * 1000;
 
-type Problem = "wrong" | "locked" | "offline" | null;
+type Problem = "wrong" | "locked" | "offline" | "needCode" | "wrongCode" | null;
 
 function portalContainer(): HTMLElement | undefined {
   if (typeof document === "undefined") return undefined;
@@ -24,6 +24,7 @@ function portalContainer(): HTMLElement | undefined {
 async function signIn(
   email: string,
   password: string,
+  code?: string,
 ): Promise<{ ok: true; email: string } | { ok: false; problem: Problem; minutes?: number }> {
   let response: Response;
   try {
@@ -31,7 +32,7 @@ async function signIn(
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify(code ? { email, password, code } : { email, password }),
     });
   } catch {
     return { ok: false, problem: "offline" };
@@ -44,6 +45,9 @@ async function signIn(
     const seconds = Number(response.headers.get("Retry-After"));
     return { ok: false, problem: "locked", ...(seconds > 0 ? { minutes: Math.ceil(seconds / 60) } : {}) };
   }
+  const body = (await response.json().catch(() => null)) as { error?: { code?: string } } | null;
+  if (body?.error?.code === "TWO_STEP_REQUIRED") return { ok: false, problem: "needCode" };
+  if (body?.error?.code === "WRONG_CODE") return { ok: false, problem: "wrongCode" };
   return { ok: false, problem: "wrong" };
 }
 
@@ -63,6 +67,9 @@ export function SessionDialog() {
   const passwordId = useId();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [needsCode, setNeedsCode] = useState(false);
+  const codeId = useId();
   const [problem, setProblem] = useState<Problem>(null);
   const [minutes, setMinutes] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,6 +86,8 @@ export function SessionDialog() {
     if (!gate.open) return;
     setEmail((current) => current || knownEmail);
     setPassword("");
+    setCode("");
+    setNeedsCode(false);
     setProblem(null);
   }, [gate.open, knownEmail]);
 
@@ -86,9 +95,13 @@ export function SessionDialog() {
     event.preventDefault();
     if (!email || !password) return setProblem("wrong");
     setBusy(true);
-    const result = await signIn(email.trim(), password);
+    const result = await signIn(email.trim(), password, needsCode ? code : undefined);
     setBusy(false);
     if (!result.ok) {
+      if (result.problem === "needCode" || result.problem === "wrongCode") {
+        setNeedsCode(true);
+        setCode("");
+      }
       setMinutes(result.minutes ?? null);
       return setProblem(result.problem);
     }
@@ -108,11 +121,15 @@ export function SessionDialog() {
       ? t("wrong")
       : problem === "offline"
         ? t("offline")
-        : problem === "locked"
-          ? minutes
-            ? t("lockedMinutes", { count: minutes })
-            : t("locked")
-          : null;
+        : problem === "needCode"
+          ? t("needCode")
+          : problem === "wrongCode"
+            ? t("wrongCode")
+            : problem === "locked"
+              ? minutes
+                ? t("lockedMinutes", { count: minutes })
+                : t("locked")
+              : null;
 
   return (
     <Dialog.Root
@@ -161,6 +178,23 @@ export function SessionDialog() {
                 className="min-h-button border-border bg-surface text-text w-full rounded-sm border-2 px-4 text-base"
               />
             </div>
+            {needsCode ? (
+              <div className="flex flex-col gap-1">
+                <label htmlFor={codeId} className="text-base font-medium">
+                  {t("code")}
+                </label>
+                <input
+                  id={codeId}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={7}
+                  autoFocus
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  className="min-h-button border-border bg-surface text-text w-full rounded-sm border-2 px-4 text-base"
+                />
+              </div>
+            ) : null}
             {problemText ? (
               <p role="alert" className="bg-danger-soft text-text rounded-sm p-4 text-base font-medium">
                 {problemText}

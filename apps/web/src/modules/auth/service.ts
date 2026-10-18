@@ -6,9 +6,11 @@ import { comparePassword, hashPassword } from "./password";
 import { createSessionToken, verifySessionToken, type SessionRole } from "./session";
 
 export const LoginBodySchema = z.object({
-  email: z.string().email(),
-  // Length policy belongs to account provisioning; login only verifies the stored hash.
-  password: z.string().min(1),
+  email: z.string().email().max(200),
+  // Length policy belongs to account provisioning; login only verifies the stored hash (bcrypt reads 72 bytes).
+  password: z.string().min(1).max(200),
+  /** The 6-digit code of two-step sign-in, sent again with the password once the server asks for it. */
+  code: z.string().max(12).optional(),
 });
 
 export type LoginBody = z.infer<typeof LoginBodySchema>;
@@ -47,14 +49,14 @@ function isMissingRoleColumnError(err: unknown): boolean {
   if (!(err instanceof Prisma.PrismaClientKnownRequestError)) return false;
   if (err.code !== "P2010") return false;
   const meta = err.meta as { code?: string; message?: string } | undefined;
-  return meta?.code === "42703" && typeof meta.message === "string" && meta.message.includes("\"role\"");
+  return meta?.code === "42703" && typeof meta.message === "string" && meta.message.includes('"role"');
 }
 
 function isMissingUiLocaleColumnError(err: unknown): boolean {
   if (!(err instanceof Prisma.PrismaClientKnownRequestError)) return false;
   if (err.code !== "P2010") return false;
   const meta = err.meta as { code?: string; message?: string } | undefined;
-  return meta?.code === "42703" && typeof meta.message === "string" && meta.message.includes("\"ui_locale\"");
+  return meta?.code === "42703" && typeof meta.message === "string" && meta.message.includes('"ui_locale"');
 }
 
 function invalidCredentials(): AuthError {
@@ -209,4 +211,3 @@ export function assertLogoutTokenPresent(token: string | null) {
 }
 
 export { AuthError, type AuthErrorCode, jsonError };
-

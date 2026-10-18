@@ -16,16 +16,18 @@ const MAX_FILE_BASE64 = 2_000_000;
 
 export const adminRouter = createTRPCRouter({
   /** Signs a user out on every device: their older sessions stop working at once. */
-  signOutEverywhere: adminProcedure.input(z.object({ userId: z.string().min(1) })).mutation(async ({ input }) => {
-    const found = await prisma.user.updateMany({
-      where: { id: input.userId },
-      data: { sessionVersion: { increment: 1 } },
-    });
-    if (found.count === 0) throw new DomainError("NOT_FOUND");
-    // The phone calendar address is a login of its own (it lists guests and phones): it stops too.
-    await removeCalendarFeed(input.userId);
-    return { ok: true as const };
-  }),
+  signOutEverywhere: adminProcedure
+    .input(z.object({ userId: z.string().min(1).max(200) }))
+    .mutation(async ({ input }) => {
+      const found = await prisma.user.updateMany({
+        where: { id: input.userId },
+        data: { sessionVersion: { increment: 1 } },
+      });
+      if (found.count === 0) throw new DomainError("NOT_FOUND");
+      // The phone calendar address is a login of its own (it lists guests and phones): it stops too.
+      await removeCalendarFeed(input.userId);
+      return { ok: true as const };
+    }),
 
   /** Family sharing: read-only accounts that see who is coming, never money. */
   family: createTRPCRouter({
@@ -40,7 +42,7 @@ export const adminRouter = createTRPCRouter({
       )
       .mutation(({ ctx, input }) => addFamilyMember({ ...input, actorUserId: ctx.user.userId })),
     setActive: adminProcedure
-      .input(z.object({ userId: z.string().min(1), active: z.boolean() }))
+      .input(z.object({ userId: z.string().min(1).max(200), active: z.boolean() }))
       .mutation(({ ctx, input }) => setFamilyActive({ ...input, actorUserId: ctx.user.userId })),
   }),
 
@@ -55,10 +57,10 @@ export const adminRouter = createTRPCRouter({
           items: z
             .array(
               z.object({
-                bookingId: z.string().min(1),
+                bookingId: z.string().min(1).max(200),
                 expectedVersion: z.number().int().nonnegative(),
                 pieces: z
-                  .array(z.object({ roomId: z.string().min(1), start: day, end: day }))
+                  .array(z.object({ roomId: z.string().min(1).max(200), start: day, end: day }))
                   .min(1)
                   .max(20),
               }),

@@ -10,6 +10,7 @@ import { useErrorText } from "@/api/errors";
 import { buttonBase, buttonSizes, buttonVariants } from "@/ui/Button";
 import { Button } from "@/ui/Button";
 import { cn } from "@/ui/cn";
+import { ConfirmButton } from "@/ui/ConfirmButton";
 import { formatDay, type UiLocale } from "@/ui/format";
 import { showToast } from "@/ui/Toast";
 
@@ -41,6 +42,16 @@ export function CleanerLinkPanel({
   const trpc = useTRPC();
   const [link, setLink] = useState<CleanerLink | null>(null);
   const createLink = useMutation(trpc.cleaning.createLink.mutationOptions({ meta: { handlesErrors: true } }));
+  const cancelLinks = useMutation(
+    trpc.cleaning.cancelLinks.mutationOptions({
+      meta: { handlesErrors: true },
+      onSuccess: () => {
+        setLink(null);
+        showToast({ message: t("cancelled"), tone: "success" });
+      },
+      onError: (error) => showToast({ message: errorText(error), tone: "danger" }),
+    }),
+  );
 
   async function makeLink(day: IsoDate) {
     try {
@@ -123,6 +134,16 @@ export function CleanerLinkPanel({
           </div>
         </div>
       ) : null}
+      <div>
+        <ConfirmButton
+          variant="ghost"
+          question={t("cancelQuestion")}
+          loading={cancelLinks.isPending}
+          onConfirm={() => cancelLinks.mutate()}
+        >
+          {t("cancelAll")}
+        </ConfirmButton>
+      </div>
     </section>
   );
 }

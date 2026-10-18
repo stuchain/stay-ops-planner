@@ -4,6 +4,7 @@ import { DomainError } from "@stay-ops/domain";
 import { createCalendarFeed, getCalendarFeed, removeCalendarFeed } from "@/server/useCases/calendarFeed";
 import { comparePassword, hashPassword, isAcceptablePasswordLength } from "@/modules/auth/password";
 import { createSessionToken, sessionSetCookieHeader } from "@/modules/auth/session";
+import { confirmTwoStepSetup, disableTwoStep, startTwoStepSetup, twoStepStatus } from "@/modules/auth/twoStep";
 import { adminProcedure, createTRPCRouter, operatorProcedure, userProcedure } from "../trpc";
 
 /** Text size choices, saved in `users.text_size`. */
@@ -54,6 +55,25 @@ export const meRouter = createTRPCRouter({
       return { locale: user.uiLocale, textSize: user.textSize, theme: user.theme };
     }),
 
+  /** Two-step sign-in (a code from an authenticator app after the password): admins only. */
+  twoStep: adminProcedure.query(({ ctx }) => twoStepStatus(ctx.user.userId)),
+  startTwoStep: adminProcedure.mutation(async ({ ctx }) => {
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: ctx.user.userId }, select: { email: true } });
+    return startTwoStepSetup(ctx.user.userId, user.email);
+  }),
+  confirmTwoStep: adminProcedure
+    .input(z.object({ code: z.string().min(1).max(12) }))
+    .mutation(async ({ ctx, input }) => {
+      await confirmTwoStepSetup(ctx.user.userId, input.code);
+      return { ok: true as const };
+    }),
+  disableTwoStep: adminProcedure
+    .input(z.object({ currentPassword: z.string().min(1).max(200), code: z.string().min(1).max(12) }))
+    .mutation(async ({ ctx, input }) => {
+      await disableTwoStep(ctx.user.userId, input.currentPassword, input.code);
+      return { ok: true as const };
+    }),
+
   /**
    * The signed-in user changes the e-mail they sign in with; the current password must match. The address is
    * only a login name (nothing is sent to it), so one that isn't public stops strangers guessing at the login.
@@ -78,7 +98,7 @@ export const meRouter = createTRPCRouter({
 
   /** The signed-in user changes their own password; the current one must match. */
   changePassword: userProcedure
-    .input(z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(1) }))
+    .input(z.object({ currentPassword: z.string().min(1).max(200), newPassword: z.string().min(1).max(200) }))
     .mutation(async ({ ctx, input }) => {
       const user = await prisma.user.findUnique({
         where: { id: ctx.user.userId },

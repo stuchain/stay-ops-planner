@@ -35,13 +35,13 @@ export const historyRouter = createTRPCRouter({
 export const usersRouter = createTRPCRouter({
   list: adminProcedure.query(async () => ({ users: await listUsers() })),
   setPassword: adminProcedure
-    .input(z.object({ userId: z.string().min(1), newPassword: z.string().min(1).max(200) }))
+    .input(z.object({ userId: z.string().min(1).max(200), newPassword: z.string().min(1).max(200) }))
     .mutation(({ ctx, input }) => setUserPassword({ actorUserId: ctx.user.userId, ...input })),
   unlock: adminProcedure
-    .input(z.object({ userId: z.string().min(1) }))
+    .input(z.object({ userId: z.string().min(1).max(200) }))
     .mutation(({ ctx, input }) => unlockUser({ actorUserId: ctx.user.userId, userId: input.userId })),
   signOutEverywhere: adminProcedure
-    .input(z.object({ userId: z.string().min(1) }))
+    .input(z.object({ userId: z.string().min(1).max(200) }))
     .mutation(({ ctx, input }) => signOutUserEverywhere({ actorUserId: ctx.user.userId, userId: input.userId })),
 });
 

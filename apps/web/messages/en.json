@@ -69,6 +69,8 @@
     "CHANGED_MEANWHILE": "Something changed in the meantime. Look again and retry.",
     "WRONG_PASSWORD": "The current password is not correct.",
     "PASSWORD_TOO_SHORT": "The new password is too short. It needs at least 8 characters.",
+    "WRONG_CODE": "The code is not correct. Type the 6 digits the app shows now.",
+    "TWO_STEP_SETUP_EXPIRED": "The setup took too long. Start again.",
     "SYNC_RUNNING": "An update from Hosthub is already running. Please wait a moment.",
     "HOSTHUB_TOKEN_REJECTED": "Hosthub did not accept this key. Check that you copied all of it. The old key is kept.",
     "HOSTHUB_UNREACHABLE": "Could not reach Hosthub to test the key. Try again in a moment. The old key is kept.",
@@ -809,6 +811,27 @@
       "fillAll": "Fill in all three fields.",
       "done": "The password was changed."
     },
+    "twoStep": {
+      "title": "Two-step sign-in",
+      "on": "On: every sign-in asks for a code from the authenticator app after the password.",
+      "off": "Off: the password alone signs in.",
+      "why": "With two-step, a stolen password is not enough: signing in also needs the 6-digit code from an app on your phone (Google Authenticator, Microsoft Authenticator, or the iPhone Passwords app).",
+      "turnOn": "Turn on two-step sign-in",
+      "scan": "Scan this code with the authenticator app on your phone, then type the 6 digits it shows.",
+      "qrAlt": "QR code for the authenticator app",
+      "typeInstead": "Can't scan? Add an account in the app by hand and type this key:",
+      "openApp": "On this phone: open in the authenticator app",
+      "code": "6-digit code",
+      "confirm": "Turn on",
+      "turnOffText": "To turn it off, type your password and a code from the app.",
+      "password": "Current password",
+      "turnOff": "Turn off two-step sign-in",
+      "saving": "Saving…",
+      "needCode": "Type the 6 digits the app shows.",
+      "fillBoth": "Fill in both fields.",
+      "enabled": "Two-step sign-in is on. Keep the app on your phone: you need it at every sign-in.",
+      "disabled": "Two-step sign-in is off."
+    },
     "email": {
       "title": "Sign-in e-mail",
       "why": "Nothing is sent to this address, so it can be one nobody else knows. Then a stranger can't block or guess your sign-in.",
@@ -876,7 +899,10 @@
       "wrong": "The email or password is not right.",
       "offline": "There is no internet connection. Check it and try again.",
       "locked": "Too many attempts. Try again in a few minutes.",
-      "lockedMinutes": "Too many attempts. {count, plural, one {Try again in # minute.} other {Try again in # minutes.}}"
+      "lockedMinutes": "Too many attempts. {count, plural, one {Try again in # minute.} other {Try again in # minutes.}}",
+      "code": "Code from the authenticator app",
+      "needCode": "Type the 6 digits the authenticator app shows for Stay Ops.",
+      "wrongCode": "The code is not correct. Type the 6 digits the app shows now."
     }
   },
   "bookingEdit": {
@@ -1005,7 +1031,10 @@
     "locked": "Too many wrong tries. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
     "offline": "There is no internet connection. Check the network and try again.",
     "disabled": "This account is not active. Talk to Stelios.",
-    "failed": "Something went wrong. Try again."
+    "failed": "Something went wrong. Try again.",
+    "code": "Code from the authenticator app",
+    "codeHint": "Open the authenticator app on your phone and type the 6 digits it shows for Stay Ops.",
+    "wrongCode": "The code is not correct. Type the 6 digits the app shows now."
   },
   "polish": {
     "loading": "Loading…"
@@ -1187,7 +1216,10 @@
       "copyFailed": "It was not copied. Select the link and copy it.",
       "whatsapp": "Open in WhatsApp",
       "whatsappText": "Cleaning schedule for {date}: {url}",
-      "close": "Close"
+      "close": "Close",
+      "cancelAll": "Cancel all links sent so far",
+      "cancelQuestion": "Every cleaner link sent so far stops working. Continue?",
+      "cancelled": "All earlier links stopped working. New ones work as usual."
     },
     "nobodyBooked": "Nobody booked yet",
     "partyLine": "{guest} · {people}",

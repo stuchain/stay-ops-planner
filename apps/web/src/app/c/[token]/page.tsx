@@ -3,7 +3,7 @@ import { createTranslator, NextIntlClientProvider } from "next-intl";
 import { CleanerDayView } from "@/features/cleaner/CleanerDayView";
 import { LinkProblem } from "@/features/cleaner/LinkProblem";
 import { getCleanerDay } from "@/server/useCases/cleaningCleanerDay";
-import { verifyCleanerToken } from "@/server/useCases/cleaningLink";
+import { currentCleanerLinkGeneration, verifyCleanerToken } from "@/server/useCases/cleaningLink";
 import el from "../../../../messages/el.json";
 import "@/ui/theme.css";
 
@@ -26,7 +26,7 @@ export function generateMetadata(): Metadata {
 
 export default async function CleanerPage({ params }: Props) {
   const { token } = await params;
-  const check = verifyCleanerToken(token);
+  const check = verifyCleanerToken(token, new Date(), await currentCleanerLinkGeneration());
   return (
     <NextIntlClientProvider
       locale="el"
