@@ -40,6 +40,7 @@ export {
 } from "./cleaning/settings.js";
 export {
   createServiceCleaningTask,
+  followServiceCleanings,
   SERVICE_MINUTES,
   SERVICE_TASK_TYPE,
 } from "./cleaning/serviceTask.js";

@@ -1,5 +1,5 @@
 import { writeAuditSnapshot } from "@stay-ops/audit";
-import { BookingStatus, ensureTurnoverCleaningTask, Prisma, type Channel } from "@stay-ops/db";
+import { BookingStatus, ensureTurnoverCleaningTask, followServiceCleanings, Prisma, type Channel } from "@stay-ops/db";
 import {
   DomainError,
   fitPiecesToStay,
@@ -338,6 +338,8 @@ async function applyInTransaction(
       meta: { source: "excel-calendar" },
     });
   }
+  // A cleaning booked during a stay follows the guest to the apartment they now sleep in that night.
+  for (const c of chosen) await followServiceCleanings(tx, c.booking.id);
   // A guest who is still here gets the usual cleaning check for their check-out.
   for (const c of chosen) {
     if (dbDateToIso(c.booking.checkoutDate) <= today) continue;

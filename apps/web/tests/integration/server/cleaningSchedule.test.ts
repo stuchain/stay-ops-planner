@@ -189,6 +189,43 @@ describe("cleaning schedule use cases", () => {
     });
   });
 
+  it("takes off a checkout cleaning left behind for a guest who no longer has an apartment", async () => {
+    const { loadTurnovers } = await uc();
+    const b = await stay(onar.id, "Maria", "2030-07-02", "2030-07-04");
+    await prisma.assignment.deleteMany({ where: { bookingId: b.id } });
+    const list = await loadTurnovers(iso("2030-07-01"), 7, { includeCancelled: false }, NOW);
+    expect(list.tasks).toHaveLength(0);
+    expect((await taskOf(b.id)).status).toBe("cancelled");
+  });
+
+  it("moves a service cleaning with the guest, and takes it off when the guest has no apartment", async () => {
+    const { addCleaning } = await uc();
+    const { moveBooking } = await import("@/server/useCases/moveBooking");
+    const b = await stay(onar.id, "Nikos", "2030-07-05", "2030-07-10");
+    await addCleaning({ roomId: onar.id, day: iso("2030-07-07"), kind: "S", notes: null, actorUserId: actorId }, NOW);
+    const service = () => prisma.cleaningTask.findFirstOrThrow({ where: { bookingId: b.id, taskType: "service" } });
+
+    // The guest moves to Cosmos from the 6th: the service on the 7th is now in Cosmos.
+    let version = (await prisma.booking.findUniqueOrThrow({ where: { id: b.id } })).version;
+    await moveBooking(
+      {
+        bookingId: b.id,
+        roomId: cosmos.id,
+        from: iso("2030-07-06"),
+        to: iso("2030-07-10"),
+        expectedVersion: version,
+        actorUserId: actorId,
+      },
+      NOW,
+    );
+    expect(await service()).toMatchObject({ roomId: cosmos.id, status: "todo" });
+
+    // Taken out of every apartment: nobody to clean for, so the service is cancelled like the checkout cleaning.
+    version = (await prisma.booking.findUniqueOrThrow({ where: { id: b.id } })).version;
+    await moveBooking({ bookingId: b.id, roomId: null, expectedVersion: version, actorUserId: actorId }, NOW);
+    expect((await service()).status).toBe("cancelled");
+  });
+
   it("starts at the requested day, hides cancelled cleanings by default and counts them", async () => {
     const { loadTurnovers } = await uc();
     const a = await stay(onar.id, "Maria", "2030-07-02", "2030-07-05");

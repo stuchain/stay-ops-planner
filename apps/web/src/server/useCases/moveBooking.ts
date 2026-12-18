@@ -4,6 +4,7 @@ import {
   cancelOpenTurnoverTasks,
   ensureTurnoverCleaningTask,
   findStayConflict,
+  followServiceCleanings,
   Prisma,
 } from "@stay-ops/db";
 import { DomainError, partySize, placeNights, samePieces, type IsoDate, type StayPiece } from "@stay-ops/domain";
@@ -176,6 +177,8 @@ async function moveInTransaction(
     if (party !== null && room.maxGuests !== null && partySize(party) > room.maxGuests) warnings.push("OVER_CAPACITY");
     afterRoomId = target[0]!.roomId;
   }
+  // A cleaning booked during the stay follows the guest to the apartment they sleep in that night.
+  await followServiceCleanings(tx, booking.id);
 
   const updated = await tx.booking.update({
     where: { id: booking.id },

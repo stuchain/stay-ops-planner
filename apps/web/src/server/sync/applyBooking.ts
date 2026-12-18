@@ -1,8 +1,10 @@
 import { writeAuditSnapshot } from "@stay-ops/audit";
 import {
   BookingStatus,
+  cancelOpenTurnoverTasks,
   ensureTurnoverCleaningTask,
   findStayConflict,
+  followServiceCleanings,
   guessRentalIndexFromTitle,
   Prisma,
 } from "@stay-ops/db";
@@ -287,10 +289,14 @@ async function followDateChange(
       },
       meta: { bookingId: booking.id },
     });
+    await followServiceCleanings(tx, booking.id);
     return;
   }
 
+  // Like taking it out by hand: its open cleaning goes too (a finished one stays) and comes back once it is placed.
+  await cancelOpenTurnoverTasks(tx, booking.id);
   await tx.assignment.deleteMany({ where: { bookingId: booking.id } });
+  await followServiceCleanings(tx, booking.id);
   await tx.booking.update({
     where: { id: booking.id },
     data: { status: BookingStatus.needs_reassignment, version: { increment: 1 } },

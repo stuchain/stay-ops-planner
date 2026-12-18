@@ -1,4 +1,5 @@
 import { BookingStatus, Prisma } from "@prisma/client";
+import { utcToZonedDay } from "./settings.js";
 import { computeTurnoverPlannedWindowUTC } from "./turnover.js";
 
 export const SERVICE_TASK_TYPE = "service";
@@ -67,5 +68,33 @@ export async function createServiceCleaningTask(
       if (row) return { id: row.id, created: false };
     }
     throw e;
+  }
+}
+
+/**
+ * Keeps a booking's open service cleanings with the guest after its apartments or dates changed: each goes to the
+ * apartment the guest sleeps in on its day, and is cancelled when the guest sleeps in none that night (taken out of
+ * every apartment, or the day is no longer part of the stay). Finished ones are left as they are.
+ */
+export async function followServiceCleanings(tx: Prisma.TransactionClient, bookingId: string): Promise<void> {
+  const tasks = await tx.cleaningTask.findMany({
+    where: { bookingId, taskType: SERVICE_TASK_TYPE, status: { in: ["todo", "in_progress"] } },
+    select: { id: true, roomId: true, plannedStart: true },
+  });
+  if (tasks.length === 0) return;
+  const pieces = await tx.assignment.findMany({
+    where: { bookingId },
+    select: { roomId: true, startDate: true, endDate: true },
+  });
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  for (const task of tasks) {
+    if (!task.plannedStart) continue;
+    const night = utcToZonedDay(task.plannedStart);
+    const piece = pieces.find((p) => day(p.startDate) <= night && night < day(p.endDate));
+    if (!piece) {
+      await tx.cleaningTask.update({ where: { id: task.id }, data: { status: "cancelled" } });
+    } else if (piece.roomId !== task.roomId) {
+      await tx.cleaningTask.update({ where: { id: task.id }, data: { roomId: piece.roomId } });
+    }
   }
 }

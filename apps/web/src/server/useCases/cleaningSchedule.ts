@@ -96,6 +96,17 @@ function dayStart(day: IsoDate): Date {
  * became a changeover. Idempotent; a cleaning done, or cancelled any other way, is left alone.
  */
 export async function ensureTurnoversBetween(from: IsoDate, to: IsoDate): Promise<number> {
+  // An open checkout cleaning whose guest has no apartment any more is cancelled, like taking a booking out by hand
+  // does. Sync used to leave these behind when Hosthub moved a stay's dates onto someone else's nights.
+  await prisma.cleaningTask.updateMany({
+    where: {
+      taskType: TURNOVER_TASK_TYPE,
+      status: { in: ["todo", "in_progress"] },
+      plannedStart: { gte: dayStart(from), lt: dayStart(to) },
+      booking: { assignments: { none: {} } },
+    },
+    data: { status: "cancelled" },
+  });
   const pieces = await prisma.assignment.findMany({
     where: {
       endDate: { gte: isoToDbDate(from), lt: isoToDbDate(to) },

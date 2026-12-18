@@ -220,6 +220,9 @@ describe("syncHosthub", () => {
     expect(moved.status).toBe(BookingStatus.needs_reassignment);
     expect(moved.assignments).toEqual([]);
     expect(await prisma.assignment.count({ where: { bookingId: other.id } })).toBe(1);
+    // Its cleaning goes with it: no cleaning is left on the schedule for a guest who is no longer in the apartment.
+    const task = await prisma.cleaningTask.findFirstOrThrow({ where: { bookingId: moved.id } });
+    expect(task.status).toBe("cancelled");
   });
 
   it("releases the apartment and cancels pending cleaning on cancellation", async () => {
