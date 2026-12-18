@@ -12,7 +12,7 @@ import {
 } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronLeft, ChevronRight, Link2, Lock, Plus, Printer, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Link2, Lock, Plus, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { addDays, daysBetween, type IsoDate } from "@stay-ops/domain";
@@ -22,6 +22,7 @@ import type { CleaningCalendar as CalendarData, CleaningRoom, CleaningStay, Turn
 import { useCanChange } from "@/features/shell/role";
 import { Button } from "@/ui/Button";
 import { cn } from "@/ui/cn";
+import { MonthPrintChooser } from "./MonthPrintChooser";
 import { ErrorState } from "@/ui/ErrorState";
 import { IconButton } from "@/ui/IconButton";
 import { formatDay, formatRange, type UiLocale } from "@/ui/format";
@@ -173,9 +174,9 @@ function CleaningTag({
           aria-label={t("removeTag", { kind: kindName, date })}
           title={t("removeTag", { kind: kindName, date })}
           onClick={() => onRemove(task)}
-          className="bg-danger text-white shadow-card absolute -top-3 -right-3 flex size-7 items-center justify-center rounded-full"
+          className="bg-surface border-border text-text-muted hover:text-text hover:border-text-muted absolute -top-2.5 -right-2.5 flex size-6 items-center justify-center rounded-full border"
         >
-          <X size={16} strokeWidth={3} aria-hidden="true" />
+          <X size={14} strokeWidth={2.5} aria-hidden="true" />
         </button>
       ) : null}
     </div>
@@ -676,9 +677,7 @@ export function CleaningCalendar({ viewSwitch, onPrint }: { viewSwitch: ReactNod
                 {tTurnovers("link.open")}
               </Button>
             ) : null}
-            <Button icon={Printer} onClick={onPrint}>
-              {tTurnovers("print")}
-            </Button>
+            <MonthPrintChooser today={data?.today ?? browserToday()} onWeek={onPrint} />
           </div>
         }
       />
@@ -702,10 +701,11 @@ export function CleaningCalendar({ viewSwitch, onPrint }: { viewSwitch: ReactNod
         {KINDS.map((k) => (
           <li key={k} className="flex items-start gap-2">
             <KindChip kind={k} />
-            <span>{t(`kinds.${k}.help`)}</span>
+            <span>{t(`kinds.${k}.legend`)}</span>
           </li>
         ))}
       </ul>
+      {data && canChange ? <p className="text-text text-base">{t("hint")}</p> : null}
       {data ? (
         <DndContext
           accessibility={{
@@ -776,7 +776,6 @@ export function CleaningCalendar({ viewSwitch, onPrint }: { viewSwitch: ReactNod
           <Skeleton variant="block" className="h-96" />
         </div>
       )}
-      {data && canChange ? <p className="text-text-muted text-base">{t("hint")}</p> : null}
       {data ? (
         <AddPanel
           key={adding ? `${adding.roomId}:${adding.day}` : "closed"}

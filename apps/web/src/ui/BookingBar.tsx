@@ -1,5 +1,4 @@
 import type { ButtonHTMLAttributes, CSSProperties } from "react";
-import { UserRound } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { IsoDate } from "@stay-ops/domain";
 import { cn } from "@/ui/cn";
@@ -24,7 +23,7 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "color" 
   pendingLabel?: string;
   needsRoomLabel?: string;
   channelLabels?: Partial<Record<BookingChannel, string>>;
-  /** How many people stay (adults and children). Shown as a person icon and the number; left out when unknown. */
+  /** How many people stay (adults and children). Written out ("2 άτομα"); left out when unknown. */
   people?: number | null | undefined;
   /** Extra text after the nights, such as the Dev mode price per night. */
   detail?: string | undefined;
@@ -47,6 +46,8 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "color" 
   fromRoom?: string | undefined;
   /** The nights being moved to another apartment: drawn faded with a dashed outline until they are placed. */
   lifted?: boolean;
+  /** Leaves out the browser's own tooltip, for bars that show a hover card of their own. */
+  noTitle?: boolean;
 };
 
 /** Bar colours per channel; the same in light and dark mode so a channel always looks the same. */
@@ -121,6 +122,7 @@ export function BookingBar({
   joinedAfter = false,
   fromRoom,
   lifted = false,
+  noTitle = false,
   className,
   style,
   type = "button",
@@ -161,7 +163,7 @@ export function BookingBar({
       data-draggable={draggable}
       aria-label={accessibleName}
       aria-pressed={selected}
-      title={`${accessibleName} · ${channelLabel}`}
+      title={noTitle ? undefined : `${accessibleName} · ${channelLabel}`}
       data-state={pending ? "pending" : needsRoom ? "needs-room" : "default"}
       style={style as CSSProperties}
       data-channel={channelLook(channel)}
@@ -193,9 +195,8 @@ export function BookingBar({
           {/* The people come first so they still show on short stays, where the rest is cut off. */}
           <span className="flex min-w-0 items-center text-xs">
             {hasPeople ? (
-              <span className="flex flex-none items-center gap-0.5 font-semibold tabular-nums" data-testid="bar-people">
-                <UserRound size={12} strokeWidth={2.5} aria-hidden="true" />
-                {people}
+              <span className="flex-none font-semibold whitespace-nowrap" data-testid="bar-people">
+                {peopleText}
               </span>
             ) : null}
             {hasPeople && info ? <span className="flex-none px-1">·</span> : null}

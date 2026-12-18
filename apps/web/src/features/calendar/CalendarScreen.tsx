@@ -33,6 +33,7 @@ import { ArrangeMonthPanel } from "./ArrangeMonthPanel";
 import { MoreMenu } from "./MoreMenu";
 import { BookingPanel } from "./BookingPanel";
 import { useUnsavedGuard } from "./useUnsavedGuard";
+import { ColourKey } from "./ColourKey";
 import { CalendarGrid, LABEL_WIDTH, type DropState, type Placement } from "./CalendarGrid";
 import type { DragData } from "./DraggableBar";
 import { Tray } from "./Tray";
@@ -61,8 +62,10 @@ function dropStatesFor(
   placement: Placement | null,
   bookings: Map<string, CalendarBooking>,
   blocks: { id: string; roomId: string; start: IsoDate; end: IsoDate }[],
-  roomIds: string[],
+  rooms: { id: string; capacity: number | null }[],
 ): Map<string, DropState> {
+  const roomIds = rooms.map((r) => r.id);
+  const party = placement?.booking.partySize ?? null;
   const out = new Map<string, DropState>();
   if (!placement || placement.booking.status === "pending") return out;
   const timelines = new Map<string, Occupant[]>(roomIds.map((id) => [id, []]));
@@ -83,8 +86,11 @@ function dropStatesFor(
     const result = canPlace({ checkin: placement.from, checkout: placement.to }, timelines.get(roomId) ?? [], {
       ignoreBookingId: placement.booking.id,
     });
-    if (result.ok) out.set(roomId, { state: "free" });
-    else if (result.reason === "INVALID_STAY") out.set(roomId, null);
+    if (result.ok) {
+      const capacity = rooms.find((r) => r.id === roomId)?.capacity ?? null;
+      const small = party !== null && capacity !== null && party > capacity;
+      out.set(roomId, small ? { state: "free", small } : { state: "free" });
+    } else if (result.reason === "INVALID_STAY") out.set(roomId, null);
     else
       out.set(roomId, {
         state: "busy",
@@ -193,7 +199,7 @@ export function CalendarScreen({ today }: CalendarScreenProps) {
     const piece = booking?.pieces.find((p) => p.start < cutFrom!.day && cutFrom!.day < p.end);
     return booking && piece ? { booking, from: cutFrom!.day, to: piece.end, roomId: piece.roomId } : null;
   }, [cutFrom, data.bookings]);
-  const roomIds = useMemo(() => data.rooms.filter((r) => r.isActive).map((r) => r.id), [data.rooms]);
+  const activeRooms = useMemo(() => data.rooms.filter((r) => r.isActive), [data.rooms]);
   // The booking being placed: the one dragged, or one picked from the tray (no apartment yet). Every row says
   // whether it can go there and outlines its dates, so it is clear where it lands whatever month is on screen.
   const placing = useMemo(
@@ -201,8 +207,8 @@ export function CalendarScreen({ today }: CalendarScreenProps) {
     [draggingPlacement, cut, selected],
   );
   const dropStates = useMemo(
-    () => (placing ? dropStatesFor(placing, data.bookings, data.blocks, roomIds) : new Map<string, DropState>()),
-    [placing, data.bookings, data.blocks, roomIds],
+    () => (placing ? dropStatesFor(placing, data.bookings, data.blocks, activeRooms) : new Map<string, DropState>()),
+    [placing, data.bookings, data.blocks, activeRooms],
   );
 
   const scrollToDate = useCallback(
@@ -454,6 +460,8 @@ export function CalendarScreen({ today }: CalendarScreenProps) {
             </Button>
           </div>
         ) : null}
+
+        <ColourKey />
 
         {data.error && data.rooms.length === 0 ? (
           <ErrorState message={errorText(data.error)} onRetry={data.refetch} />

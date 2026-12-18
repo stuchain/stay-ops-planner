@@ -3,7 +3,7 @@
 import { useDraggable } from "@dnd-kit/core";
 import { motion as m, useReducedMotion, type MotionStyle } from "motion/react";
 import { useLocale, useTranslations } from "next-intl";
-import { memo, type CSSProperties } from "react";
+import { memo, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { useOnline } from "@/api/online";
 import { useCanChange } from "@/features/shell/role";
 import type { CalendarBooking } from "@/api/types";
@@ -11,7 +11,11 @@ import type { IsoDate } from "@stay-ops/domain";
 import { BookingBar } from "@/ui/BookingBar";
 import { formatMoney, type UiLocale } from "@/ui/format";
 import { motion } from "@/ui/tokens";
+import { BarHoverCard } from "./BarHoverCard";
 import { barName } from "./barName";
+
+/** How long the mouse rests on a bar before its card shows. */
+const HOVER_DELAY_MS = 350;
 
 export type DraggableBarProps = {
   booking: CalendarBooking;
@@ -97,6 +101,14 @@ function DraggableBarInner({
     data: dragData,
     disabled: pending || !online || !canChange || Boolean(piece?.lifted),
   });
+  // The hover card: after a short rest of the mouse, never while dragging or for a finger.
+  const [hover, setHover] = useState<DOMRect | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const hideHover = () => {
+    window.clearTimeout(timer.current);
+    setHover(null);
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   // Dragging is a mouse shortcut. Keyboard users open the panel with Enter or Space and
   // choose the apartment there, so dnd-kit's keyboard attributes are not used.
   return (
@@ -104,6 +116,17 @@ function DraggableBarInner({
       ref={setNodeRef}
       data-booking-id={booking.id}
       {...listeners}
+      onPointerDown={(e: ReactPointerEvent<HTMLDivElement>) => {
+        hideHover();
+        listeners?.onPointerDown?.(e);
+      }}
+      onPointerEnter={(e: ReactPointerEvent<HTMLDivElement>) => {
+        if (e.pointerType !== "mouse") return;
+        const el = e.currentTarget;
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => setHover(el.getBoundingClientRect()), HOVER_DELAY_MS);
+      }}
+      onPointerLeave={hideHover}
       {...(style ? { style: style as MotionStyle } : {})}
       className={className}
       {...(reduceMotion
@@ -133,8 +156,13 @@ function DraggableBarInner({
         stickyLeft={stickyLeft}
         showDates={showDates}
         className="w-full"
-        onClick={() => onOpen(booking.id)}
+        onClick={() => {
+          hideHover();
+          onOpen(booking.id);
+        }}
+        noTitle
       />
+      {hover && !isDragging ? <BarHoverCard booking={booking} anchor={hover} /> : null}
     </m.div>
   );
 }

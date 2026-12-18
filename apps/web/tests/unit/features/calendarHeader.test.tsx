@@ -65,7 +65,7 @@ describe("Tray", () => {
     assignment: null,
   } as CalendarBooking;
 
-  it("offers Βάλτε τις αυτόματα only when it is given something to place", async () => {
+  it("offers Βάλτε τις όλες σε διαμέρισμα only when it is given something to place", async () => {
     const user = userEvent.setup();
     const onArrange = vi.fn();
     const { rerender } = render(
@@ -73,7 +73,7 @@ describe("Tray", () => {
         <Tray bookings={[waiting]} selectedId={null} acceptsDrop={false} onOpen={() => {}} onArrange={onArrange} />
       </DndContext>,
     );
-    await user.click(screen.getByRole("button", { name: "Βάλτε τις αυτόματα" }));
+    await user.click(screen.getByRole("button", { name: "Βάλτε τις όλες σε διαμέρισμα" }));
     expect(onArrange).toHaveBeenCalledOnce();
 
     rerender(
@@ -81,6 +81,6 @@ describe("Tray", () => {
         <Tray bookings={[waiting]} selectedId={null} acceptsDrop={false} onOpen={() => {}} />
       </DndContext>,
     );
-    expect(screen.queryByRole("button", { name: "Βάλτε τις αυτόματα" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Βάλτε τις όλες σε διαμέρισμα" })).toBeNull();
   });
 });

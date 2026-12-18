@@ -152,7 +152,7 @@ for (const viewport of VIEWPORTS) {
       await openPanel(page, bar(tray(page), GUEST.trayClick));
 
       await expect(panel(page)).toBeVisible();
-      await expect(panel(page).getByRole("heading", { name: GUEST.trayClick })).toBeVisible();
+      await expect(panel(page).getByRole("heading", { name: GUEST.trayClick, exact: true })).toBeVisible();
       await expect(panel(page).getByRole("heading", { name: "Σε ποιο διαμέρισμα;" })).toBeVisible();
       await expect(moveButton(page, ROOM.alpha)).toBeEnabled();
       await moveButton(page, ROOM.alpha).click();
@@ -191,7 +191,7 @@ for (const viewport of VIEWPORTS) {
       await expectInRoom(page, ROOM.gamma, GUEST.boundary);
 
       await openPanel(page, bar(room(page, ROOM.gamma), GUEST.boundary));
-      await expect(panel(page).getByRole("heading", { name: GUEST.boundary })).toBeVisible();
+      await expect(panel(page).getByRole("heading", { name: GUEST.boundary, exact: true })).toBeVisible();
       await showMoves(page);
       await expect(moveButton(page, ROOM.gamma)).toBeDisabled();
       await moveButton(page, ROOM.alpha).click();
@@ -296,7 +296,7 @@ for (const viewport of VIEWPORTS) {
       await expect(panel(page)).toHaveCount(0);
       await drag(page, bar(room(page, ROOM.beta), GUEST.moverInBeta), room(page, ROOM.alpha));
       await expect(panel(page)).toBeVisible();
-      await expect(panel(page).getByRole("heading", { name: GUEST.moverInBeta })).toBeVisible();
+      await expect(panel(page).getByRole("heading", { name: GUEST.moverInBeta, exact: true })).toBeVisible();
       await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
       await expectInRoom(page, ROOM.beta, GUEST.moverInBeta);
 
@@ -326,7 +326,7 @@ for (const viewport of VIEWPORTS) {
     test("does not place a pending booking", async ({ page }) => {
       await openPanel(page, bar(tray(page), GUEST.pending));
 
-      await expect(panel(page).getByRole("heading", { name: GUEST.pending })).toBeVisible();
+      await expect(panel(page).getByRole("heading", { name: GUEST.pending, exact: true })).toBeVisible();
       await expect(
         panel(page).getByText("Η κράτηση δεν έχει επιβεβαιωθεί ακόμα, οπότε δεν μπαίνει σε διαμέρισμα."),
       ).toBeVisible();

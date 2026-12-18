@@ -138,7 +138,7 @@ describe("TurnoversScreen", () => {
     expect(items[1]).toHaveTextContent("Δεν έχει κράτηση ακόμα");
   });
 
-  it("removes an A with the red × and offers Undo; an A-A has no ×", async () => {
+  it("removes an A with the × and offers Undo; an A-A has no ×", async () => {
     listResult = list([task({ id: "t1" }), task({ id: "t2", kind: "A" })]);
     show();
     const buttons = await screen.findAllByTestId("cleaning-remove");
@@ -223,8 +223,12 @@ describe("TurnoversScreen", () => {
       }),
     ]);
     show();
-    await userEvent.click(await screen.findByRole("button", { name: "Εκτύπωση" }));
-    expect(screen.getAllByRole("button", { name: "Εκτύπωση" })).toHaveLength(1);
+    await userEvent.click(await screen.findByRole("button", { name: "Εκτύπωση μήνα" }));
+    // Next month is chosen already; the week on screen is one press away.
+    expect(screen.getByRole("radio", { name: /^Ο επόμενος μήνας/ })).toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: "Μόνο αυτή την εβδομάδα" }));
+    await userEvent.click(screen.getByRole("button", { name: "Εκτύπωση εβδομάδας" }));
+    expect(screen.queryByTestId("month-print-chooser")).toBeNull();
     expect(print).toHaveBeenCalledTimes(1);
     print.mockRestore();
     const sheet = screen.getByTestId("cleaning-sheet");

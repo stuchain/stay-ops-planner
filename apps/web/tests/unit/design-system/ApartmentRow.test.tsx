@@ -28,6 +28,13 @@ describe("ApartmentRow", () => {
     await expectNoViolations(container);
   });
 
+  it("free but too small for the party says so in orange", async () => {
+    const { container } = render(<ApartmentRow name="Iris" capacity={3} dropState="free" small />);
+    expect(screen.getByText("Ελεύθερο, αλλά μικρό")).toHaveClass("text-warning-text");
+    expect(screen.queryByText("Ελεύθερο")).toBeNull();
+    await expectNoViolations(container);
+  });
+
   it("busy drop state names the guest", async () => {
     const { container } = render(<ApartmentRow name="Iris" capacity={3} dropState="busy" busyGuest="Νίκος Π." />);
     expect(screen.getByText("Κλεισμένο: Νίκος Π.")).toBeInTheDocument();

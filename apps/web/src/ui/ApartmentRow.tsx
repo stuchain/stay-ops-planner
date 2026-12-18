@@ -12,6 +12,8 @@ type Props = {
   dropState?: "free" | "busy" | null;
   /** Who is in the apartment, shown when `dropState` is "busy". */
   busyGuest?: string;
+  /** Free, but the booking has more people than the apartment holds: "Ελεύθερο, αλλά μικρό" in orange. */
+  small?: boolean;
   capacityLabel?: (capacity: number) => string;
   freeLabel?: string;
   busyLabel?: string;
@@ -28,6 +30,7 @@ export function ApartmentRow({
   inactive = false,
   dropState = null,
   busyGuest,
+  small = false,
   capacityLabel,
   freeLabel,
   busyLabel,
@@ -47,7 +50,7 @@ export function ApartmentRow({
       <div
         className={cn(
           "sticky left-0 z-10 flex w-52 flex-none flex-col justify-center gap-1 border-r border-border px-4",
-          free ? "bg-success-soft" : "bg-surface",
+          free ? (small ? "bg-warning-soft" : "bg-success-soft") : "bg-surface",
           (busy || inactive) && "bg-surface-muted",
           inactive && "text-text-muted",
         )}
@@ -61,7 +64,11 @@ export function ApartmentRow({
         <span className="text-xs text-text-muted">
           {capacityLabel ? capacityLabel(capacity) : t("common.upToPeople", { count: capacity })}
         </span>
-        {free ? <span className="text-xs font-semibold text-success-text">{freeLabel ?? t("ui.free")}</span> : null}
+        {free && small ? (
+          <span className="text-xs font-semibold text-warning-text">{t("ui.freeSmall")}</span>
+        ) : free ? (
+          <span className="text-xs font-semibold text-success-text">{freeLabel ?? t("ui.free")}</span>
+        ) : null}
         {busy ? (
           <span className="truncate text-xs font-semibold text-text-muted">
             {busyLabel !== undefined

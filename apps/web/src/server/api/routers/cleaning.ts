@@ -1,6 +1,7 @@
 import { addDays, daysBetween, isIsoDate, type IsoDate } from "@stay-ops/domain";
 import { z } from "zod";
 import { todayIso } from "@/server/time";
+import { listCalendarRooms } from "@/server/useCases/calendarRange";
 import { cancelCleanerLinks, createCleanerToken, currentCleanerLinkGeneration } from "@/server/useCases/cleaningLink";
 import {
   addCleaning,
@@ -21,6 +22,18 @@ const day = z
   .refine(isIsoDate, "Not a calendar date")
   .transform((s) => s as IsoDate);
 
+/** "2027-01": a calendar month. */
+const month = z
+  .string()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Not a month")
+  .refine((m) => Math.abs(daysBetween(todayIso(), `${m}-01` as IsoDate)) <= 800, "Too far from today");
+
+/** How many days the month starting on `first` (a 1st) has. */
+export function daysInMonth(first: IsoDate): number {
+  const [year, monthNumber] = first.split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+}
+
 /** What every change carries: which cleaning, and the `version` the person was looking at. */
 const change = { id: z.string().min(1).max(200), expectedVersion: z.string().min(1).max(200) };
 
@@ -34,6 +47,19 @@ export const cleaningRouter = createTRPCRouter({
         readOnly: ctx.user.role === "viewer",
       }),
     ),
+
+  /**
+   * A whole month of cleanings for the paper copy the cleaning lady gets once a month (Stelios, 2026-12-18), with
+   * the apartments in their usual order for the columns.
+   */
+  month: userProcedure.input(z.object({ month })).query(async ({ ctx, input }) => {
+    const from = `${input.month}-01` as IsoDate;
+    const [list, rooms] = await Promise.all([
+      loadTurnovers(from, daysInMonth(from), { includeCancelled: false, readOnly: ctx.user.role === "viewer" }),
+      listCalendarRooms(),
+    ]);
+    return { ...list, rooms: rooms.filter((r) => r.isActive).map((r) => ({ id: r.id, name: r.name })) };
+  }),
 
   /** Three weeks of the cleaning calendar from `from`: apartments, stays and cleanings. */
   calendar: userProcedure

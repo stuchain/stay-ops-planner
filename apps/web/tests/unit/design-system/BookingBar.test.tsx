@@ -40,7 +40,7 @@ describe("BookingBar", () => {
 
   it("shows how many people stay first, and says it in the name", () => {
     render(<BookingBar {...base} people={3} />);
-    expect(screen.getByTestId("bar-people")).toHaveTextContent("3");
+    expect(screen.getByTestId("bar-people")).toHaveTextContent("3 άτομα");
     expect(
       screen.getByRole("button", { name: "Maria Konstantinou, Παρ 17 – Τρι 21 Οκτ, 4 νύχτες, 3 άτομα" }),
     ).toBeInTheDocument();

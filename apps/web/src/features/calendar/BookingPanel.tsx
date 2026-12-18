@@ -75,63 +75,93 @@ function MoveButtons({
   }
   // A stay split over apartments is in none of them as a whole: every apartment moves (and joins) all of it.
   const current = booking.pieces.length === 1 ? booking.pieces[0]!.roomId : null;
+  const isSmall = (s: Suggestion) => s.available && s.warnings.includes("OVER_CAPACITY");
+  const open = suggestions.data.filter((s) => s.available && s.roomId !== current);
+  // Every free apartment is too small for the party: say so once, above the list.
+  const noneFits = booking.partySize !== null && open.length > 0 && open.every(isSmall);
   return (
-    <ul className="flex flex-col gap-2">
-      {suggestions.data.map((s) => {
-        const room = rooms.find((r) => r.id === s.roomId);
-        if (!room) return null;
-        const here = s.roomId === current;
-        const choosable = s.available && !here;
-        const best = s.recommended && choosable;
-        const small = s.available && s.warnings.includes("OVER_CAPACITY") && room.capacity !== null;
-        const note = here
-          ? t("isHereNow")
-          : !s.available
-            ? busyText(t, s)
-            : small
-              ? t("smallRoom", { count: room.capacity! })
-              : s.recommended
-                ? recommendationText(t, s.reasons, booking.partySize)
-                : t("free");
-        return (
-          <li key={s.roomId}>
-            <button
-              type="button"
-              disabled={!choosable || moving}
-              onClick={() => onMove({ booking, roomId: s.roomId })}
-              aria-label={t("moveToAria", { room: room.name, note })}
-              data-recommended={best || undefined}
-              className={cn(
-                "min-h-button rounded-sm flex w-full flex-wrap items-center gap-3 border px-4 py-2 text-left",
-                "disabled:cursor-not-allowed",
-                best ? "border-success bg-success-soft border-2" : "border-border bg-surface",
-                !choosable && "bg-surface-muted text-text-muted opacity-70",
-                choosable && !best && "hover:bg-surface-muted",
-              )}
-            >
-              <ApartmentChip name={room.name} inactive={!room.isActive} />
-              <span
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-text-muted">{t("pickHint")}</p>
+      {noneFits ? (
+        <p
+          role="note"
+          data-testid="none-fits"
+          className="text-warning-text bg-warning-soft rounded-sm px-3 py-2 font-semibold"
+        >
+          {t("noneFits", { count: booking.partySize! })}
+        </p>
+      ) : null}
+      <ul className="flex flex-col gap-2">
+        {suggestions.data.map((s) => {
+          const room = rooms.find((r) => r.id === s.roomId);
+          if (!room) return null;
+          const here = s.roomId === current;
+          const choosable = s.available && !here;
+          const small = isSmall(s) && room.capacity !== null;
+          // A too-small apartment is never the green choice, even when it is the best of the rest.
+          const best = s.recommended && choosable && !small;
+          const note = here
+            ? t("isHereNow")
+            : !s.available
+              ? busyText(t, s)
+              : small
+                ? booking.partySize !== null
+                  ? t("smallRoomParty", { count: room.capacity!, party: booking.partySize })
+                  : t("smallRoom", { count: room.capacity! })
+                : s.recommended
+                  ? recommendationText(t, s.reasons, booking.partySize)
+                  : t("free");
+          return (
+            <li key={s.roomId}>
+              <button
+                type="button"
+                disabled={!choosable || moving}
+                onClick={() => onMove({ booking, roomId: s.roomId })}
+                aria-label={t("moveToAria", { room: room.name, note })}
+                data-recommended={best || undefined}
+                data-small={(small && choosable) || undefined}
                 className={cn(
-                  "text-sm min-w-[100px] flex-1",
-                  small && !here && "text-warning-text font-semibold",
-                  best && !small && "text-success-text font-semibold",
+                  "min-h-button rounded-sm flex w-full flex-wrap items-center gap-3 border px-4 py-2 text-left",
+                  "disabled:cursor-not-allowed",
+                  best
+                    ? "border-success bg-success-soft border-2"
+                    : small && choosable
+                      ? "border-warning bg-warning-soft"
+                      : "border-border bg-surface",
+                  !choosable && "bg-surface-muted text-text-muted opacity-70",
+                  choosable && !best && !small && "hover:bg-surface-muted",
                 )}
               >
-                {note}
-              </span>
-              {choosable ? (
+                <ApartmentChip name={room.name} inactive={!room.isActive} />
                 <span
-                  aria-hidden="true"
-                  className={cn(buttonBase, buttonVariants[best ? "primary" : "secondary"], buttonSizes.md)}
+                  className={cn(
+                    "text-sm min-w-[100px] flex-1",
+                    small && !here && "text-warning-text font-semibold",
+                    best && "text-success-text font-semibold",
+                  )}
                 >
-                  {t("here")}
+                  {note}
                 </span>
-              ) : null}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+                {choosable ? (
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      buttonBase,
+                      small
+                        ? "bg-surface border-warning text-warning-text"
+                        : buttonVariants[best ? "primary" : "secondary"],
+                      buttonSizes.md,
+                    )}
+                  >
+                    {small ? t("hereAnyway") : t("here")}
+                  </span>
+                ) : null}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -180,13 +210,7 @@ function PlacedIn({
         <h3 id="move-title" className="text-lg font-semibold">
           {t("inRoom", { room: roomName })}
         </h3>
-        <Button
-          variant="ghost"
-          aria-expanded={open}
-          aria-controls="move-list"
-          onClick={() => setOpen(!open)}
-          className="text-accent"
-        >
+        <Button variant="secondary" aria-expanded={open} aria-controls="move-list" onClick={() => setOpen(!open)}>
           {t("changeApartment")}
           <ChevronDown size={20} aria-hidden="true" className={cn("transition-transform", open && "rotate-180")} />
         </Button>
@@ -294,6 +318,23 @@ function priceLabel(t: T, price: BookingDetails["price"], locale: UiLocale, plai
   return price ? t("priceRow", { price: formatMoney(price.totalCents, locale) }) : plain;
 }
 
+/** Longer notes are cut here in the row's title; the whole note is inside. */
+const NOTE_PREVIEW_LENGTH = 40;
+
+/** "Σημείωση για τον επισκέπτη · καμία", or the start of the note, so it is clear without opening the row. */
+export function noteLabel(t: T, note: string | null | undefined): string {
+  const text = note?.trim().replace(/\s+/g, " ") ?? "";
+  if (!text) return t("noteRowNone");
+  const preview = text.length > NOTE_PREVIEW_LENGTH ? `${text.slice(0, NOTE_PREVIEW_LENGTH - 1).trimEnd()}…` : text;
+  return t("noteRow", { note: preview });
+}
+
+/** "Όνομα και άτομα · Lukas Weber, 2 άτομα": what the edit row changes, with what it holds now. */
+export function editLabel(t: T, booking: Pick<CalendarBooking, "guestName" | "partySize">, noName: string): string {
+  const name = booking.guestName ?? noName;
+  return booking.partySize === null ? t("editRowNoParty", { name }) : t("editRow", { name, count: booking.partySize });
+}
+
 /** Everything under the main action, one closed row each. A booking's rows start closed when it is opened. */
 function Folds({
   booking,
@@ -329,23 +370,27 @@ function Folds({
         </PanelFold>
       ) : null}
       {details && (canChange || details.guestNote) ? (
-        <PanelFold label={t("guestNotes.title")} testId="fold-guest-note">
+        <PanelFold label={noteLabel(tBooking, details.guestNote)} testId="fold-guest-note">
           <GuestNotes bookingId={booking.id} note={details.guestNote} />
         </PanelFold>
       ) : null}
       <Link href={arrivalCardsHref([booking.id])} target="_blank" className={rowLink}>
         <IdCard size={24} aria-hidden="true" />
-        <span className="flex-1">{t("arrivalCards.open")}</span>
+        <span className="flex-1">{t("booking.printArrivalCard")}</span>
         <ExternalLink size={20} aria-hidden="true" className="text-text-muted" />
       </Link>
       {details && canChange ? (
-        <PanelFold label={priceLabel(tBooking, details.price, locale, t("bookingEdit.priceTitle"))} testId="fold-price">
+        <PanelFold
+          label={priceLabel(tBooking, details.price, locale, t("bookingEdit.priceTitle"))}
+          defaultOpen
+          testId="fold-price"
+        >
           <BookingPrice price={details.price} />
         </PanelFold>
       ) : null}
       {details ? (
         <PanelFold
-          label={canChange ? t("booking.editDetails") : t("bookingEdit.title")}
+          label={canChange ? editLabel(tBooking, booking, t("common.noName")) : t("bookingEdit.title")}
           locked={editDirty}
           testId="fold-edit"
         >
@@ -354,7 +399,7 @@ function Folds({
       ) : (
         <Skeleton variant="block" className="my-2 h-12" />
       )}
-      <PanelFold label={t("history.title")} testId="fold-history">
+      <PanelFold label={t("booking.changeHistory")} testId="fold-history">
         <BookingHistory bookingId={booking.id} />
       </PanelFold>
     </div>

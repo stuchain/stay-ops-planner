@@ -38,6 +38,7 @@ const SCREENS = [
   "/app/excel",
   "/app/cleaning",
   "/app/turnovers",
+  "/app/turnovers/print",
   "/app/arrival-cards",
   "/app/search",
   "/app/week",

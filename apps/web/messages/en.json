@@ -106,7 +106,8 @@
     "inactive": "Not in use",
     "free": "Free",
     "busy": "Taken",
-    "busyBy": "Taken: {guest}"
+    "busyBy": "Taken: {guest}",
+    "freeSmall": "Free, but small"
   },
   "calendar": {
     "title": "Calendar",
@@ -127,7 +128,7 @@
       "title": "Need an apartment",
       "dropHere": "Drop the booking here to take it out of its apartment.",
       "allPlaced": "Every upcoming booking has an apartment.",
-      "arrange": "Place them automatically"
+      "arrange": "Put them all in an apartment"
     },
     "toast": {
       "moved": "Moved to {room}",
@@ -156,7 +157,12 @@
     "cutFrom": "Changes apartment from {date}",
     "cutPick": "{guest}: which apartment from {date}? Press \"Put here\".",
     "cutCancel": "Cancel",
-    "continuedFrom": "↳ from {room}"
+    "continuedFrom": "↳ from {room}",
+    "hoverFrom": "From {channel}",
+    "legend": {
+      "label": "What the colours mean",
+      "closed": "Closed, not for rent"
+    }
   },
   "booking": {
     "title": "Booking",
@@ -192,8 +198,17 @@
     "here": "Here",
     "sendMessage": "Send a message",
     "priceRow": "Price · {price}",
-    "editDetails": "Change details",
-    "splitHint": "Moved apartment mid-stay? Press the scissors on the booking, on the day they moved."
+    "splitHint": "Moved apartment mid-stay? Press the scissors on the booking, on the day they moved.",
+    "smallRoomParty": "Small: fits {count}, the booking has {party} people",
+    "noneFits": "No apartment for {count} people is free on these days.",
+    "pickHint": "Press “Here” on the apartment you want.",
+    "hereAnyway": "Here anyway",
+    "noteRow": "Note about the guest · {note}",
+    "noteRowNone": "Note about the guest · none",
+    "editRow": "{count, plural, one {Name and people · {name}, # person} other {Name and people · {name}, # people}}",
+    "editRowNoParty": "Name and people · {name}",
+    "changeHistory": "Change history",
+    "printArrivalCard": "Print the arrival card"
   },
   "income": {
     "title": "Income",
@@ -1576,7 +1591,7 @@
     "legend": {
       "done": "Done"
     },
-    "hint": "Click a day to add a cleaning, or the + on a booking for a service. Drag a cleaning to another day. The × removes it.",
+    "hint": "Press a day for a cleaning · + on a booking for a service · drag to move it · × to take it out",
     "prevDay": "Previous day",
     "nextDay": "Next day",
     "context": {
@@ -1622,17 +1637,20 @@
       "AA": {
         "short": "A-A",
         "name": "Leaves and arrives",
-        "help": "One guest leaves and another arrives the same day. Added by itself and stays on that day."
+        "help": "One guest leaves and another arrives the same day. Added by itself and stays on that day.",
+        "legend": "Same day: one leaves, another arrives"
       },
       "A": {
         "short": "A",
         "name": "Leaves",
-        "help": "Added by itself when a guest leaves. Can move to a later day, until the next guest arrives."
+        "help": "Added by itself when a guest leaves. Can move to a later day, until the next guest arrives.",
+        "legend": "After the guest leaves"
       },
       "S": {
         "short": "S",
         "name": "Service",
-        "help": "A cleaning while guests are staying. Add it with the + on the booking."
+        "help": "A cleaning while guests are staying. Add it with the + on the booking.",
+        "legend": "Service while they stay (with the +)"
       }
     },
     "addService": "Service during {guest}'s stay",
@@ -1669,5 +1687,27 @@
       "ROOM_TAKEN": "the apartment is taken then ({guest}).",
       "ROOM_CLOSED": "the apartment is closed then."
     }
+  },
+  "cleaningMonth": {
+    "open": "Print a month",
+    "question": "What should be printed?",
+    "nextMonth": "Next month: {month}",
+    "thisMonth": "This month: {month}",
+    "onlyWeek": "Only this week",
+    "onePage": "The whole month on one page, for the cleaner.",
+    "seeAndPrint": "See and print",
+    "printWeek": "Print the week",
+    "cancel": "Cancel",
+    "title": "Cleaning · {month}",
+    "printedAt": "Printed {date}",
+    "day": "Day",
+    "empty": "{month}: no cleanings.",
+    "noEmptyDays": "Days without a cleaning are left out.",
+    "leaves": "{guest} leaves",
+    "arrives": "{guest} arrives",
+    "service": "service, {guest}",
+    "back": "Back to cleaning",
+    "previous": "Previous month",
+    "next": "Next month"
   }
 }

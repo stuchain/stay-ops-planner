@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IsoDate } from "@stay-ops/domain";
 import { cleanup, render, screen, within } from "../intl";
 import type { BookingDetails, CalendarBooking, CalendarRoom, Suggestion } from "@/api/types";
@@ -17,6 +17,7 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("@/ui/Toast", () => ({ showToast: vi.fn(), undoToast: vi.fn() }));
 
+let suggestions: Suggestion[];
 const SUGGESTIONS: Suggestion[] = [
   { roomId: "onar", available: true, recommended: true, reasons: ["FREE"], warnings: [], blockedByGuest: null },
   { roomId: "iris", available: true, recommended: false, reasons: ["FREE"], warnings: [], blockedByGuest: null },
@@ -45,7 +46,7 @@ vi.mock("@/api/client", () => {
     booking: {
       details: query("details", () => DETAILS),
       previousStays: query("previous", () => ({ sure: [], maybe: [] })),
-      suggestions: query("suggestions", () => SUGGESTIONS),
+      suggestions: query("suggestions", () => suggestions),
       history: query("history", () => []),
       messageTemplates: query("templates", () => ({ overrides: [], defaults: DEFAULT_TEMPLATES })),
       updateDetails: { mutationOptions: () => ({ mutationFn: async () => ({ version: 2 }) }) },
@@ -91,6 +92,9 @@ const booking = (over: Partial<CalendarBooking> = {}) => {
   };
 };
 
+beforeEach(() => {
+  suggestions = SUGGESTIONS;
+});
 afterEach(cleanup);
 
 function show(b: CalendarBooking, onMove = vi.fn(), onDirtyChange = vi.fn()) {
@@ -134,7 +138,7 @@ describe("BookingPanel", () => {
     expect(busy).toBeDisabled();
     expect(busy.textContent).not.toContain("Εδώ");
 
-    // The folded rows, in order, all closed.
+    // The folded rows, in order, all closed but the price, which is read more often than changed.
     await within(panel).findByRole("button", { name: "Στείλτε μήνυμα" });
     const folds = within(panel)
       .getAllByRole("button")
@@ -142,12 +146,12 @@ describe("BookingPanel", () => {
       .map((b) => [b.textContent, b.getAttribute("aria-expanded")]);
     expect(folds).toEqual([
       ["Στείλτε μήνυμα", "false"],
-      ["Σημείωση για τον επισκέπτη", "false"],
-      [expect.stringMatching(/^Τιμή · 900\s€$/), "false"],
-      ["Αλλαγή στοιχείων", "false"],
-      ["Τι έγινε", "false"],
+      ["Σημείωση για τον επισκέπτη · καμία", "false"],
+      [expect.stringMatching(/^Τιμή · 900\s€$/), "true"],
+      ["Όνομα και άτομα · Olivia Brown, 3 άτομα", "false"],
+      ["Ιστορικό αλλαγών", "false"],
     ]);
-    expect(within(panel).getByRole("link", { name: /Κάρτα άφιξης/ })).toBeTruthy();
+    expect(within(panel).getByRole("link", { name: /Εκτύπωση κάρτας άφιξης/ })).toBeTruthy();
     expect(within(panel).queryByRole("textbox", { name: "Το μήνυμα" })).toBeNull();
 
     await user.click(row(panel, "Στείλτε μήνυμα"));
@@ -184,18 +188,98 @@ describe("BookingPanel", () => {
     const onDirty = vi.fn();
     const panel = show(booking(), vi.fn(), onDirty);
 
-    await user.click(await within(panel).findByRole("button", { name: "Αλλαγή στοιχείων" }));
+    await user.click(await within(panel).findByRole("button", { name: "Όνομα και άτομα · Olivia Brown, 3 άτομα" }));
     await user.click(row(panel, "Αλλαγή"));
     await user.type(within(panel).getByLabelText("Όνομα επισκέπτη"), " Jr");
     expect(onDirty).toHaveBeenLastCalledWith(true);
 
-    await user.click(row(panel, "Αλλαγή στοιχείων"));
-    expect(row(panel, "Αλλαγή στοιχείων").getAttribute("aria-expanded")).toBe("true");
+    await user.click(row(panel, "Όνομα και άτομα · Olivia Brown, 3 άτομα"));
+    expect(row(panel, "Όνομα και άτομα · Olivia Brown, 3 άτομα").getAttribute("aria-expanded")).toBe("true");
     expect(within(panel).getByLabelText("Όνομα επισκέπτη")).toBeVisible();
 
     await user.click(row(panel, "Άκυρο"));
     expect(onDirty).toHaveBeenLastCalledWith(false);
-    await user.click(row(panel, "Αλλαγή στοιχείων"));
-    expect(row(panel, "Αλλαγή στοιχείων").getAttribute("aria-expanded")).toBe("false");
+    await user.click(row(panel, "Όνομα και άτομα · Olivia Brown, 3 άτομα"));
+    expect(row(panel, "Όνομα και άτομα · Olivia Brown, 3 άτομα").getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("warns when every free apartment is too small, and never shows a small one as the green choice", async () => {
+    suggestions = [
+      {
+        roomId: "iris",
+        available: true,
+        recommended: true,
+        reasons: ["FREE"],
+        warnings: ["OVER_CAPACITY"],
+        blockedByGuest: null,
+      },
+      {
+        roomId: "onar",
+        available: false,
+        recommended: false,
+        reasons: ["OVERLAP"],
+        warnings: [],
+        blockedByGuest: "Anna",
+      },
+      {
+        roomId: "cosmos",
+        available: false,
+        recommended: false,
+        reasons: ["OVERLAP"],
+        warnings: [],
+        blockedByGuest: "Maria",
+      },
+    ] as unknown as Suggestion[];
+    const onMove = vi.fn();
+    const panel = show(booking({ partySize: 4 }), onMove);
+
+    expect(await within(panel).findByTestId("none-fits")).toHaveTextContent(
+      "Κανένα διαμέρισμα για 4 άτομα δεν είναι ελεύθερο αυτές τις μέρες.",
+    );
+    expect(panel.textContent).toContain("Πατήστε «Εδώ» στο διαμέρισμα που θέλετε.");
+    const iris = within(panel).getByRole("button", { name: /^Μετακίνηση στο Iris\./ });
+    expect(iris.dataset.recommended).toBeUndefined();
+    expect(iris.dataset.small).toBe("true");
+    expect(iris.textContent).toContain("Μικρό: χωράει 3, η κράτηση έχει 4 άτομα");
+    expect(iris.textContent).toContain("Εδώ, ούτως ή άλλως");
+    // Still allowed: he may know better (a baby cot, a sofa bed).
+    await userEvent.setup().click(iris);
+    expect(onMove).toHaveBeenCalledWith({ booking: expect.objectContaining({ id: "b1" }), roomId: "iris" });
+  });
+
+  it("shows no warning when one free apartment fits the party", async () => {
+    suggestions = [
+      { roomId: "onar", available: true, recommended: true, reasons: ["FREE"], warnings: [], blockedByGuest: null },
+      {
+        roomId: "iris",
+        available: true,
+        recommended: false,
+        reasons: ["FREE"],
+        warnings: ["OVER_CAPACITY"],
+        blockedByGuest: null,
+      },
+    ] as unknown as Suggestion[];
+    const panel = show(booking({ partySize: 4 }));
+    const onar = await within(panel).findByRole("button", { name: /^Μετακίνηση στο Onar\./ });
+    expect(onar.dataset.recommended).toBe("true");
+    expect(within(panel).queryByTestId("none-fits")).toBeNull();
+    expect(within(panel).getByRole("button", { name: /^Μετακίνηση στο Iris\./ }).textContent).toContain(
+      "Εδώ, ούτως ή άλλως",
+    );
+  });
+
+  it("shows the start of the guest note in its row title", async () => {
+    const { noteLabel, editLabel } = await import("@/features/calendar/BookingPanel");
+    const t = ((key: string, values?: Record<string, unknown>) =>
+      key === "noteRowNone"
+        ? "none"
+        : key === "noteRow"
+          ? `note:${String(values?.note)}`
+          : `${key}:${JSON.stringify(values)}`) as never;
+    expect(noteLabel(t, null)).toBe("none");
+    expect(noteLabel(t, "   ")).toBe("none");
+    expect(noteLabel(t, "Late\n  arrival")).toBe("note:Late arrival");
+    expect(noteLabel(t, "x".repeat(60))).toBe(`note:${"x".repeat(39)}…`);
+    expect(editLabel(t, { guestName: null, partySize: null }, "No name")).toBe('editRowNoParty:{"name":"No name"}');
   });
 });

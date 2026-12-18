@@ -15,7 +15,7 @@ export type TrayProps = {
   /** A placed booking is being dragged: dropping here takes it out of its apartment. */
   acceptsDrop: boolean;
   onOpen: (bookingId: string) => void;
-  /** "Βάλτε τις αυτόματα": opens the month's automatic placement. Only given when something can be placed. */
+  /** "Βάλτε τις όλες σε διαμέρισμα": opens the month's automatic placement. Only given when something can be placed. */
   onArrange?: () => void;
   arrangeDisabled?: boolean;
 };
@@ -49,9 +49,9 @@ export function Tray({ bookings, selectedId, acceptsDrop, onOpen, onArrange, arr
       {bookings.length === 0 ? (
         <p className="text-text-muted text-sm">{acceptsDrop ? t("dropHere") : t("allPlaced")}</p>
       ) : (
-        <ul className="flex gap-3 overflow-x-auto pb-1">
+        <ul className="flex flex-wrap gap-3">
           {bookings.map((b) => (
-            <li key={b.id} className="w-72 flex-none">
+            <li key={b.id} className="w-72 max-w-full">
               <DraggableBar booking={b} selected={b.id === selectedId} needsRoom showDates onOpen={onOpen} />
             </li>
           ))}

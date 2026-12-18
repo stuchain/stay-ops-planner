@@ -78,9 +78,9 @@ export function TurnoverCard({ task, canEdit, actions, removable = false }: Turn
               title={t("remove", { kind: tKinds(`kinds.${task.kind}.short`), room: task.room.label })}
               disabled={busy}
               onClick={() => void actions.remove(task)}
-              className="bg-danger text-white min-h-target flex size-11 items-center justify-center rounded-full"
+              className="bg-surface border-border text-text-muted hover:text-text hover:border-text-muted min-h-target flex size-11 items-center justify-center rounded-full border"
             >
-              <X size={22} strokeWidth={3} aria-hidden="true" />
+              <X size={20} strokeWidth={2.5} aria-hidden="true" />
             </button>
           ) : null}
           {task.status === "done" ? (

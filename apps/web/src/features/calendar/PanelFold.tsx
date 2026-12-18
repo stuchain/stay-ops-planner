@@ -9,6 +9,8 @@ export type PanelFoldProps = {
   label: ReactNode;
   /** Kept open (clicking the row does nothing), e.g. while the edit form inside has unsaved changes. */
   locked?: boolean;
+  /** Starts open, such as the price, which is read more often than changed. */
+  defaultOpen?: boolean;
   testId?: string;
   children: ReactNode;
 };
@@ -17,10 +19,10 @@ export type PanelFoldProps = {
  * One closed row of the booking panel that opens on click. What is inside is drawn only once the row was first
  * opened, and stays drawn when it is closed again, so a half-written text is not lost.
  */
-export function PanelFold({ label, locked = false, testId, children }: PanelFoldProps) {
+export function PanelFold({ label, locked = false, defaultOpen = false, testId, children }: PanelFoldProps) {
   const id = useId();
-  const [open, setOpen] = useState(false);
-  const [seen, setSeen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
+  const [seen, setSeen] = useState(defaultOpen);
   const shown = open || locked;
   return (
     <div className="border-border border-t" data-testid={testId}>

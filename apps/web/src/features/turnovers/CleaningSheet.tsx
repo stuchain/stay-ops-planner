@@ -16,7 +16,7 @@ const MARK: Record<TurnoverTask["kind"], string> = {
   S: "border-2 border-dashed",
 };
 
-function KindMark({ kind, className }: { kind: TurnoverTask["kind"]; className?: string }) {
+export function KindMark({ kind, className }: { kind: TurnoverTask["kind"]; className?: string }) {
   const t = useTranslations("cleaningCalendar");
   return (
     <span

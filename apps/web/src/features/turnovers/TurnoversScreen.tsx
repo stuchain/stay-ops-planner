@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Eye, EyeOff, Link2, Printer } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, EyeOff, Link2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { addDays, type IsoDate } from "@stay-ops/domain";
@@ -16,6 +16,7 @@ import { formatDay, type UiLocale } from "@/ui/format";
 import { PageHeader } from "@/ui/PageHeader";
 import { Skeleton } from "@/ui/Skeleton";
 import { CleanerLinkPanel } from "./CleanerLinkPanel";
+import { MonthPrintChooser } from "./MonthPrintChooser";
 import { CleaningSheet } from "./CleaningSheet";
 import { TurnoverCard } from "./TurnoverCard";
 import { useTurnoverActions, type TurnoverActions } from "./useTurnoverActions";
@@ -185,11 +186,7 @@ export function TurnoversScreen({ viewSwitch }: { viewSwitch?: ReactNode } = {})
                     {t("link.open")}
                   </Button>
                 ) : null}
-                {hasTasks ? (
-                  <Button icon={Printer} onClick={() => window.print()}>
-                    {t("print")}
-                  </Button>
-                ) : null}
+                <MonthPrintChooser today={list.data.today} onWeek={hasTasks ? () => window.print() : undefined} />
                 {list.data.cancelledCount > 0 || showCancelled ? (
                   <Button icon={showCancelled ? EyeOff : Eye} onClick={() => setShowCancelled(!showCancelled)}>
                     {showCancelled ? t("hideCancelled") : t("showCancelled", { count: list.data.cancelledCount })}

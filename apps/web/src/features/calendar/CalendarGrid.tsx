@@ -16,7 +16,8 @@ import { dateAt, dayIndex, monthsBetween, type DrawnDaysStore, type Span } from 
 /** Width of the sticky apartment column (ApartmentRow's label cell, w-52). */
 export const LABEL_WIDTH = 208;
 
-export type DropState = { state: "free" | "busy"; guest?: string } | null;
+/** `small`: free, but the booking has more people than the apartment holds. */
+export type DropState = { state: "free" | "busy"; guest?: string; small?: boolean } | null;
 
 /** A booking, or some of its nights, on the way to an apartment (dragged, picked from the tray, or cut off). */
 export type Placement = {
@@ -189,6 +190,7 @@ const RoomTrack = memo(function RoomTrack({
     disabled: !room.isActive,
   });
   const todayIndex = dayIndex(span, today);
+  const blockWidth = (b: CalendarBlock) => (dayIndex(span, b.end) - dayIndex(span, b.start)) * dayWidth - 4;
   const spotStyle = (stay: Placement) => ({
     left: (dayIndex(span, stay.from) + 0.5) * dayWidth + 2,
     width: Math.max(dayWidth - 4, (dayIndex(span, stay.to) - dayIndex(span, stay.from)) * dayWidth - 4),
@@ -204,6 +206,7 @@ const RoomTrack = memo(function RoomTrack({
         inactive={!room.isActive}
         dropState={drop?.state ?? null}
         {...(drop?.guest ? { busyGuest: drop.guest } : {})}
+        small={drop?.state === "free" && drop.small === true}
       >
         <div className="relative h-full" style={{ width: span.days * dayWidth }}>
           {todayIndex >= 0 && todayIndex < span.days ? (
@@ -235,15 +238,18 @@ const RoomTrack = memo(function RoomTrack({
           {rowBlocks.map((b) => (
             <div
               key={b.id}
-              className="border-text-muted bg-surface-muted text-text-muted text-xs absolute top-4 flex h-14 items-center overflow-hidden rounded-sm border-2 border-dashed px-3"
+              className="border-text-muted bg-surface-muted text-text-muted text-xs absolute top-4 flex h-14 items-center justify-center overflow-hidden rounded-sm border-2 border-dashed px-1"
               style={{
                 left: (dayIndex(span, b.start) + 0.5) * dayWidth + 2,
-                width: (dayIndex(span, b.end) - dayIndex(span, b.start)) * dayWidth - 4,
+                width: blockWidth(b),
               }}
               title={b.reason ?? t("calendar.closed")}
             >
-              <span className="truncate">
-                {b.reason ? t("calendar.closedReason", { reason: b.reason }) : t("calendar.closed")}
+              {/* Never "Κλει…": the reason only when it fits whole, else just "Κλειστό" (the reason is in the tooltip). */}
+              <span className="whitespace-nowrap">
+                {b.reason && fitsText(t("calendar.closedReason", { reason: b.reason }), blockWidth(b))
+                  ? t("calendar.closedReason", { reason: b.reason })
+                  : t("calendar.closed")}
               </span>
             </div>
           ))}
@@ -316,6 +322,7 @@ const RoomTrack = memo(function RoomTrack({
             <PlaceSpot
               room={room}
               free
+              small={drop.small === true}
               active={isOver}
               onPlace={onPlace}
               disabled={placeDisabled}
@@ -328,6 +335,9 @@ const RoomTrack = memo(function RoomTrack({
   );
 });
 
+/** About 7 px a letter of the small text, plus the frame: a closed period shows its reason only when it fits. */
+const fitsText = (text: string, width: number) => text.length * 7 + 16 <= width;
+
 /** Narrower than this, "Βάλτε εδώ" does not fit and the outline shows a plus instead (the name keeps the words). */
 const PLACE_TEXT_MIN_WIDTH = 100;
 
@@ -338,6 +348,7 @@ const PLACE_TEXT_MIN_WIDTH = 100;
 function PlaceSpot({
   room,
   free,
+  small = false,
   active = false,
   onPlace,
   disabled = false,
@@ -345,6 +356,8 @@ function PlaceSpot({
 }: {
   room: CalendarRoom;
   free: boolean;
+  /** Free but too small for the party: the outline is orange instead of green. */
+  small?: boolean;
   /** A bar is being dragged over this row: the outline turns solid where it will land. */
   active?: boolean;
   onPlace?: ((roomId: string) => void) | undefined;
@@ -362,7 +375,8 @@ function PlaceSpot({
       />
     );
   const look = cn(
-    "border-success bg-success-soft text-success-text text-sm absolute top-4 flex h-14 items-center justify-center overflow-hidden rounded-sm border-2 px-2 font-semibold",
+    small ? "border-warning bg-warning-soft text-warning-text" : "border-success bg-success-soft text-success-text",
+    "text-sm absolute top-4 flex h-14 items-center justify-center overflow-hidden rounded-sm border-2 px-2 font-semibold",
     active ? "border-solid shadow-card" : "border-dashed",
   );
   // Someone who can only look sees where it would go, with nothing to press.
@@ -375,6 +389,7 @@ function PlaceSpot({
     <button
       type="button"
       data-testid="place-spot"
+      data-small={small || undefined}
       onClick={() => onPlace(room.id)}
       disabled={disabled}
       aria-label={label}
