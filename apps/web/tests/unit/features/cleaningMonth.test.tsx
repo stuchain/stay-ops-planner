@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { IsoDate } from "@stay-ops/domain";
 import { cleanup, render, screen, within } from "../intl";
 import type { TurnoverTask } from "@/api/types";
-import { CleaningMonthView } from "@/features/turnovers/CleaningMonthSheet";
+import { CleaningMonthView, pageFit, surname } from "@/features/turnovers/CleaningMonthSheet";
 import { buildCleaningMonth, isMonthKey, monthOf, peopleOf, shiftMonth } from "@/features/turnovers/cleaningMonth";
 
 const iso = (s: string) => s as IsoDate;
@@ -76,6 +76,19 @@ describe("month helpers", () => {
   });
 });
 
+describe("paper helpers", () => {
+  it("writes only the surname", () => {
+    expect(surname("Anna  Maria Weber ")).toBe("Weber");
+    expect(surname("Weber")).toBe("Weber");
+  });
+
+  it("shrinks a busy month to one page, but never below readable", () => {
+    expect(pageFit(800)).toBe(1);
+    expect(pageFit(1550)).toBeCloseTo(0.66, 2);
+    expect(pageFit(5000)).toBe(0.6);
+  });
+});
+
 describe("CleaningMonthView", () => {
   it("prints one row per day with who leaves, who comes and how many", () => {
     render(
@@ -100,7 +113,7 @@ describe("CleaningMonthView", () => {
             kind: "S",
             taskType: "service",
             room: { id: "helios", name: "Helios", label: "", color: null },
-            guest: { name: "Lind", party: { adults: 2, children: 0, infants: 0 } },
+            guest: { name: "Ida Lind", party: { adults: 2, children: 0, infants: 0 } },
           }),
         ]}
       />,
@@ -114,7 +127,7 @@ describe("CleaningMonthView", () => {
     ).toEqual(["Μέρα", "Onar", "Cosmos", "Iris", "Helios"]);
     const rows = within(sheet).getAllByRole("row").slice(1);
     expect(rows).toHaveLength(2);
-    expect(rows[0]!.textContent).toContain("A-Aφεύγει Weber · έρχεται Rossi · 3 άτομα");
+    expect(rows[0]!.textContent).toContain("A-Aφεύγει Weberέρχεται Rossi · 3 άτομα");
     expect(rows[1]!.textContent).toContain("Aφεύγει Smith");
     expect(rows[1]!.textContent).not.toContain("έρχεται");
     expect(rows[1]!.textContent).toContain("Sσέρβις, Lind · 2 άτομα");

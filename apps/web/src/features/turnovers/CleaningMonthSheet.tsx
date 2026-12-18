@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ChevronLeft, ChevronRight, Printer } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTRPC } from "@/api/client";
 import { useErrorText } from "@/api/errors";
 import type { TurnoverTask } from "@/api/types";
@@ -24,34 +24,62 @@ const PRINT_CSS = `
   @page { size: A4 portrait; margin: 10mm; }
   html, body { background: #fff !important; }
   [data-sonner-toaster] { display: none !important; }
-  .cleaning-month { font-size: 10.5pt; line-height: 1.25; padding: 0 !important; }
+  .cleaning-month { padding: 0 !important; zoom: var(--fit, 1); }
   .cleaning-month, .cleaning-month * { color: #000 !important; background-color: transparent !important; box-shadow: none !important; }
   .cleaning-month thead { display: table-header-group; }
   .cleaning-month tr { break-inside: avoid; }
 }
 `;
 
+/** The last word of a name: "Anna Weber" → "Weber". */
+export function surname(full: string): string {
+  const words = full.trim().split(/\s+/);
+  return words.at(-1) ?? full;
+}
+
 /** "φεύγει Weber · έρχεται Rossi · 3 άτομα", "φεύγει Weber" or "σέρβις, Rossi · 2 άτομα". */
 function CellLine({ task }: { task: TurnoverTask }) {
   const t = useTranslations("cleaningMonth");
   const common = useTranslations("common");
   const noName = common("noName");
+  // The surname is enough on paper ("Weber"), and keeps a busy month on one readable page.
+  const name = (full: string | null | undefined) => (full ? surname(full) : noName);
   const people = peopleOf(task.guest?.party);
   const peopleText = people === null ? null : common("people", { count: people });
-  const parts =
+  const withPeople = (text: string) => (peopleText ? `${text} · ${peopleText}` : text);
+  // One short line each, so a full month still fits on one page.
+  const lines =
     task.kind === "S"
-      ? [t("service", { guest: task.guest?.name ?? noName })]
-      : [
-          t("leaves", { guest: task.leaving.guestName ?? noName }),
-          task.kind === "AA" && task.guest ? t("arrives", { guest: task.guest.name ?? noName }) : null,
-        ];
-  if (peopleText && (task.kind === "S" || task.kind === "AA")) parts.push(peopleText);
+      ? [withPeople(t("service", { guest: name(task.guest?.name) }))]
+      : task.kind === "AA" && task.guest
+        ? [
+            t("leaves", { guest: name(task.leaving.guestName) }),
+            withPeople(t("arrives", { guest: name(task.guest.name) })),
+          ]
+        : [t("leaves", { guest: name(task.leaving.guestName) })];
   return (
-    <li className="flex items-start gap-2">
-      <KindMark kind={task.kind} className="min-w-10 flex-none px-1 text-sm" />
-      <span>{parts.filter(Boolean).join(" · ")}</span>
+    <li>
+      {/* The frame sits in the first line, so the words below it use the whole width of the cell. */}
+      <KindMark kind={task.kind} className="mr-1 min-w-8 px-0.5 text-xs" />
+      {lines.map((line, i) => (
+        <span key={line}>
+          {i > 0 ? <br /> : null}
+          {line}
+        </span>
+      ))}
     </li>
   );
+}
+
+/** The height inside the A4 margins (277 mm) in CSS pixels, less a little room for rounding. */
+const PAGE_HEIGHT_PX = (277 * 96) / 25.4 - 12;
+/** Smaller than this the text gets too small to read; a month that needs more goes on to a second page. */
+const MIN_FIT = 0.6;
+
+/** How much a sheet this tall is shrunk to fit one page: 1 when it already fits. */
+export function pageFit(heightPx: number): number {
+  if (heightPx <= PAGE_HEIGHT_PX) return 1;
+  return Math.max(MIN_FIT, Math.floor((PAGE_HEIGHT_PX / heightPx) * 100) / 100);
 }
 
 export type CleaningMonthViewProps = {
@@ -69,8 +97,25 @@ export function CleaningMonthView({ month, columns: rooms, tasks, printedAt }: C
   const format = useFormatter();
   const { columns, rows } = buildCleaningMonth(tasks, rooms);
   const monthName = formatMonthYear(firstDay(month), locale);
+  const sheet = useRef<HTMLDivElement>(null);
+  // A busy month is shrunk a little on paper so it stays on one page; on screen it keeps its size.
+  useLayoutEffect(() => {
+    const el = sheet.current;
+    if (!el) return;
+    const fit = () => el.style.setProperty("--fit", String(pageFit(el.scrollHeight)));
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <div data-testid="cleaning-month" className="cleaning-month text-ink flex flex-col gap-3">
+    <div
+      ref={sheet}
+      data-testid="cleaning-month"
+      // Exactly as wide as the paper and in the paper's type size, so the screen shows what will print.
+      className="cleaning-month text-ink flex w-full max-w-[190mm] flex-col gap-3 text-[9.5pt] leading-[1.2]"
+    >
       <header className="border-ink flex flex-wrap items-baseline justify-between gap-2 border-b-4 pb-2">
         <h1 className="text-2xl font-bold">{t("title", { month: monthName })}</h1>
         {printedAt ? (
@@ -87,7 +132,7 @@ export function CleaningMonthView({ month, columns: rooms, tasks, printedAt }: C
         <table className="border-ink w-full table-fixed border-collapse border-2">
           <thead>
             <tr>
-              <th scope="col" className="border-ink w-[15%] border p-1 text-left">
+              <th scope="col" className="border-ink w-[9%] border p-1 text-left">
                 {t("day")}
               </th>
               {columns.map((c) => (
@@ -101,12 +146,13 @@ export function CleaningMonthView({ month, columns: rooms, tasks, printedAt }: C
             {rows.map((row) => (
               <tr key={row.day}>
                 <th scope="row" className="border-ink border p-1 text-left align-top font-bold whitespace-nowrap">
-                  {formatDay(row.day, locale)}
+                  {/* "Σαβ 2": the month is in the title. */}
+                  {formatDay(row.day, locale).split(" ").slice(0, 2).join(" ")}
                 </th>
                 {row.cells.map((cell, i) => (
                   <td key={columns[i]!.id} className="border-ink border p-1 align-top">
                     {cell.length > 0 ? (
-                      <ul className="flex flex-col gap-1">
+                      <ul className="flex flex-col gap-0.5">
                         {cell.map((task) => (
                           <CellLine key={task.id} task={task} />
                         ))}
