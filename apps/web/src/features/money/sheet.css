@@ -1,0 +1,35 @@
+/* The money sheet ("Σαν το Excel") in Calibri's metric twin, so it looks like his sheet on every device. */
+@import "@fontsource/carlito/400.css";
+@import "@fontsource/carlito/700.css";
+@import "@fontsource/carlito/400-italic.css";
+@import "@fontsource/carlito/700-italic.css";
+
+/* Dotted lines between rows, solid ones down the columns. */
+.sheet-dotted {
+  border-bottom-style: dotted;
+}
+
+.sheet-font {
+  font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif;
+}
+
+@media print {
+  @page sheet {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+  /* The whole year on paper, without the toolbar or the app around it. */
+  .sheet-print {
+    page: sheet;
+    border: 0;
+    box-shadow: none;
+    background: #ffffff;
+  }
+  .sheet-print table {
+    zoom: 0.8 !important;
+  }
+  .sheet-print th,
+  .sheet-print td {
+    position: static !important;
+  }
+}

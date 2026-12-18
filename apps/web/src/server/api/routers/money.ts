@@ -2,6 +2,12 @@ import { TaxBracketsSchema } from "@stay-ops/domain";
 import { z } from "zod";
 import { buildLedger } from "@/server/useCases/buildLedger";
 import { buildOccupancy } from "@/server/useCases/occupancy";
+import {
+  MAX_FORMAT_CHANGES,
+  SheetFormatChangeSchema,
+  setSheetFormats,
+  sheetFormats,
+} from "@/server/useCases/sheetFormats";
 import { saveTaxRules, taxRulesForEditing } from "@/server/useCases/taxRules";
 import {
   addManualLedgerRow,
@@ -64,6 +70,14 @@ export const moneyRouter = createTRPCRouter({
   deleteManualRow: operatorProcedure
     .input(z.object({ entryId: z.string().min(1).max(200), expectedVersion: version }))
     .mutation(({ ctx, input }) => deleteManualLedgerRow({ ...input, actorUserId: ctx.user.userId })),
+
+  /** How the sheet's cells look (colours, bold, borders, notes), by `rowKey|field`. */
+  sheetFormats: operatorProcedure.input(z.object({ year })).query(({ input }) => sheetFormats(input.year)),
+
+  /** Set or clear the look of cells from the sheet's toolbar. Looks only, never amounts. */
+  setSheetFormats: operatorProcedure
+    .input(z.object({ year, changes: z.array(SheetFormatChangeSchema).min(1).max(MAX_FORMAT_CHANGES) }))
+    .mutation(({ input }) => setSheetFormats(input.year, input.changes)),
 
   /** A year's tax brackets for the Dev mode editor (admins only). */
   taxRules: adminProcedure.input(z.object({ year })).query(({ input }) => taxRulesForEditing(input.year)),

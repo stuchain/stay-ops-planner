@@ -244,6 +244,20 @@ model LedgerEntry {
   @@map("ledger_entries")
 }
 
+/// How cells of the money sheet ("Σαν το Excel") look: colours, bold, borders, notes. Looks only, never amounts.
+/// A row is a booking id or a manual ledger entry id; a deleted row's formats are simply never shown.
+model SheetCellFormat {
+  id        String   @id @default(cuid())
+  year      Int
+  rowKey    String   @map("row_key")
+  field     String
+  format    Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([year, rowKey, field])
+  @@map("sheet_cell_formats")
+}
+
 /// Rental income tax brackets per year, edited in Dev mode (Money). Brackets: `[{ upToCents, rateBps }]`.
 model TaxRule {
   year        Int      @id

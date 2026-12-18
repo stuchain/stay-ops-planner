@@ -338,7 +338,7 @@
       "viewNormal": "Normal",
       "viewExcel": "Like Excel",
       "tableLabel": "Income {year}, like Excel",
-      "hint": "Double-click a cell, or just start typing, to change it. Enter saves, Esc cancels. For a new row, type the name in an empty line of the month.",
+      "hint": "Double-click a cell, or just type, to change it. Hold Shift or click a row number to pick several cells at once, for colours and lines. For a new row, type the name in an empty line of the month.",
       "col": {
         "name": "NAME AND GUESTS",
         "passport": "PASSPORT",
@@ -372,7 +372,64 @@
       "zoomOut": "Smaller",
       "zoomLevel": "Size {percent}%",
       "years": "Year",
-      "nameBox": "Cell"
+      "nameBox": "Cell",
+      "tool": {
+        "label": "Tools",
+        "undo": "Undo",
+        "redo": "Redo",
+        "print": "Print",
+        "paintFormat": "Copy formatting",
+        "painting": "Click the cell that should get the same formatting. Esc to cancel.",
+        "smaller": "Smaller text",
+        "bigger": "Bigger text",
+        "size": "Text size",
+        "bold": "Bold",
+        "italic": "Italic",
+        "strike": "Strikethrough",
+        "textColour": "Text colour",
+        "fillColour": "Cell colour",
+        "autoColour": "Automatic",
+        "noColour": "No colour",
+        "sheetColours": "The sheet's colours",
+        "allColours": "All colours",
+        "colour": {
+          "direct": "Direct",
+          "month": "Month",
+          "green": "Green",
+          "red": "Red",
+          "cancelled": "Cancelled"
+        },
+        "borders": "Borders",
+        "border": {
+          "all": "All lines",
+          "outer": "Outside",
+          "top": "Top",
+          "bottom": "Bottom",
+          "left": "Left",
+          "right": "Right",
+          "none": "No lines",
+          "thick": "Thick line"
+        },
+        "align": "Alignment",
+        "alignTo": {
+          "left": "Left",
+          "center": "Centre",
+          "right": "Right"
+        },
+        "wrap": "Wrap text",
+        "note": "Note",
+        "noteTitle": "Note",
+        "noteFor": "Note for {cell}",
+        "saveNote": "Save note",
+        "deleteNote": "Delete note",
+        "clear": "Clear formatting",
+        "search": "Search",
+        "searchLabel": "Search the sheet",
+        "findNext": "Find next",
+        "closeSearch": "Close search",
+        "notFound": "Not found",
+        "pickCell": "Pick a cell with a booking first"
+      }
     }
   },
   "dev": {

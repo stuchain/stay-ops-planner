@@ -16,11 +16,18 @@ import {
 } from "@/features/money/sheetModel";
 import { cleanup, render, screen, waitFor, within } from "../intl";
 
-const calls = vi.hoisted(() => ({ update: vi.fn(), add: vi.fn(), rename: vi.fn(), remove: vi.fn() }));
+const calls = vi.hoisted(() => ({
+  update: vi.fn(),
+  add: vi.fn(),
+  rename: vi.fn(),
+  remove: vi.fn(),
+  formats: vi.fn(),
+}));
+const saved = vi.hoisted(() => ({ formats: {} as Record<string, unknown> }));
 
 vi.mock("@/api/client", () => {
   const mutation = (fn: (input: unknown) => unknown) => ({
-    mutationOptions: () => ({ mutationFn: async (input: unknown) => fn(input) }),
+    mutationOptions: (opts: object = {}) => ({ ...opts, mutationFn: async (input: unknown) => fn(input) }),
   });
   const trpc = {
     money: {
@@ -29,6 +36,14 @@ vi.mock("@/api/client", () => {
       addManualRow: mutation((i) => calls.add(i)),
       editManualRow: mutation((i) => calls.rename(i)),
       deleteManualRow: mutation((i) => calls.remove(i)),
+      sheetFormats: {
+        queryKey: (input: unknown) => ["money", "sheetFormats", input],
+        queryOptions: (input: unknown) => ({
+          queryKey: ["money", "sheetFormats", input],
+          queryFn: async () => saved.formats,
+        }),
+      },
+      setSheetFormats: mutation((i) => calls.formats(i)),
     },
   };
   return { useTRPC: () => trpc };
@@ -37,7 +52,10 @@ vi.mock("@/api/client", () => {
 vi.mock("@/ui/Toast", () => ({ showToast: vi.fn() }));
 
 afterEach(cleanup);
-beforeEach(() => Object.values(calls).forEach((f) => f.mockReset().mockResolvedValue({})));
+beforeEach(() => {
+  Object.values(calls).forEach((f) => f.mockReset().mockResolvedValue({}));
+  saved.formats = {};
+});
 
 const c = (euros: number) => cents(Math.round(euros * 100));
 const four = (a = 0, b = 0, d = 0, e = 0) => [a, b, d, e].map((v) => cents(v)) as [Cents, Cents, Cents, Cents];
@@ -271,5 +289,74 @@ describe("ExcelSheet", () => {
     const { onYear } = show([verena]);
     await user.click(screen.getByRole("button", { name: "2025" }));
     expect(onYear).toHaveBeenCalledWith(2025);
+  });
+
+  it("makes picked cells bold from the toolbar, and undo takes it back", async () => {
+    const user = userEvent.setup();
+    show([verena]);
+    await user.click(screen.getByRole("gridcell", { name: /^B\d+, ΟΝΟΜΑ ΚΑΙ ΑΤΟΜΑ: VERENA/ }));
+    await user.click(screen.getByRole("button", { name: "Έντονα" }));
+    await waitFor(() =>
+      expect(calls.formats).toHaveBeenCalledWith({
+        year: 2026,
+        changes: [{ rowKey: "b1", field: "name", format: { bold: true } }],
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "Αναίρεση" }));
+    await waitFor(() =>
+      expect(calls.formats).toHaveBeenLastCalledWith({
+        year: 2026,
+        changes: [{ rowKey: "b1", field: "name", format: null }],
+      }),
+    );
+  });
+
+  it("colours a whole row picked from its row number", async () => {
+    const user = userEvent.setup();
+    show([verena]);
+    const line = sheetLines([verena]).find((l) => l.type === "row")!;
+    await user.click(screen.getByRole("rowheader", { name: String(line.line) }));
+    await user.click(screen.getByRole("button", { name: "Χρώμα κελιού" }));
+    await user.click(screen.getByRole("button", { name: "Απευθείας" }));
+    await waitFor(() => expect(calls.formats).toHaveBeenCalled());
+    const { changes } = calls.formats.mock.calls[0]![0] as { changes: { field: string; format: unknown }[] };
+    expect(changes).toHaveLength(SHEET_COLUMNS.length);
+    expect(changes.every((c) => JSON.stringify(c.format) === JSON.stringify({ fill: "#FFC000" }))).toBe(true);
+  });
+
+  it("shows a saved look and a note on the cell", async () => {
+    saved.formats = { "b1|payoutCents": { fill: "#D9EAD3", bold: true, note: "Πλήρωσε μετρητά" } };
+    show([verena]);
+    const payout = await screen.findByRole("gridcell", { name: /ΚΑΘΑΡΟ: 694,71\. Σημείωση: Πλήρωσε μετρητά$/ });
+    expect(payout).toHaveStyle({ fontWeight: "700" });
+    expect(payout).toHaveAttribute("title", "Πλήρωσε μετρητά");
+  });
+
+  it("writes a note for a cell", async () => {
+    const user = userEvent.setup();
+    show([verena]);
+    await user.click(screen.getByRole("gridcell", { name: /^L\d+, ΚΑΘΑΡΟ: 694,71$/ }));
+    await user.click(screen.getByRole("button", { name: "Σημείωση" }));
+    await user.type(screen.getByRole("textbox", { name: /Σημείωση για το L/ }), "Μετρητά");
+    await user.click(screen.getByRole("button", { name: "Αποθήκευση σημείωσης" }));
+    await waitFor(() =>
+      expect(calls.formats).toHaveBeenCalledWith({
+        year: 2026,
+        changes: [{ rowKey: "b1", field: "payoutCents", format: { note: "Μετρητά" } }],
+      }),
+    );
+  });
+
+  it("finds a name with the search box and picks its cell", async () => {
+    const user = userEvent.setup();
+    show([verena, elena]);
+    await user.click(screen.getByRole("button", { name: "Αναζήτηση" }));
+    await user.type(screen.getByRole("searchbox", { name: "Αναζήτηση στο τετράδιο" }), "smyth{Enter}");
+    await waitFor(() =>
+      expect(screen.getByRole("gridcell", { name: /ΟΝΟΜΑ ΚΑΙ ΑΤΟΜΑ: ELENA SMYTH 2/ })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      ),
+    );
   });
 });

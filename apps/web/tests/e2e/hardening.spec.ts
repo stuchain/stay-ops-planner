@@ -174,6 +174,52 @@ test.describe("hardening @calendar", () => {
     await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(0);
   });
 
+  test("money: a cell is coloured and noted from the toolbar, kept after reload, then cleared", async ({ page }) => {
+    const name = `E2E Χρώμα ${Date.now()}`;
+    await login(page);
+    await page.goto("/app/excel");
+    await page.getByRole("radio", { name: "Σαν το Excel" }).click();
+    await page.getByRole("button", { name: "Νέα εγγραφή" }).click();
+    const panel = page.getByRole("dialog", { name: "Νέα χειροκίνητη εγγραφή" });
+    await panel.getByLabel("Όνομα").fill(name);
+    await panel.getByLabel("Ποσό", { exact: true }).fill("10");
+    await panel.getByRole("button", { name: "Προσθήκη" }).click();
+    await expect(page.getByText("Η εγγραφή προστέθηκε")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    const nameCell = () =>
+      page
+        .getByRole("row")
+        .filter({ hasText: name })
+        .getByRole("gridcell", { name: /ΟΝΟΜΑ ΚΑΙ ΑΤΟΜΑ/ });
+    await nameCell().click();
+    await page.getByRole("button", { name: "Χρώμα κελιού" }).click();
+    await page.getByRole("button", { name: "Πράσινο" }).click();
+    await page.getByRole("button", { name: "Έντονα" }).click();
+    await page.getByRole("button", { name: "Σημείωση" }).click();
+    await page.getByRole("textbox", { name: /Σημείωση για το B/ }).fill("Πλήρωσε μετρητά");
+    await page.getByRole("button", { name: "Αποθήκευση σημείωσης" }).click();
+    await expect(nameCell()).toHaveCSS("background-color", "rgb(146, 208, 80)");
+
+    await page.reload();
+    await page.getByRole("radio", { name: "Σαν το Excel" }).click();
+    await expect(nameCell()).toHaveCSS("background-color", "rgb(146, 208, 80)");
+    await expect(nameCell()).toHaveCSS("font-weight", "700");
+    await expect(nameCell()).toHaveAttribute("title", "Πλήρωσε μετρητά");
+
+    // Clearing keeps the note, like Sheets; undo brings the look back.
+    await nameCell().click();
+    await page.getByRole("button", { name: "Καθαρισμός μορφής" }).click();
+    await expect(nameCell()).toHaveCSS("font-weight", "400");
+    await page.getByRole("button", { name: "Αναίρεση" }).click();
+    await expect(nameCell()).toHaveCSS("font-weight", "700");
+
+    await nameCell().click();
+    await page.getByRole("button", { name: "Διαγραφή γραμμής" }).click();
+    await page.getByRole("button", { name: "Ναι, διαγραφή" }).click();
+    await expect(page.getByText("Η εγγραφή διαγράφηκε")).toBeVisible();
+  });
+
   test("the app answers with browser safety headers", async ({ request }) => {
     const response = await request.get("/login");
     const headers = response.headers();
