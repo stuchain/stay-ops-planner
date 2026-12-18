@@ -66,7 +66,7 @@ jobs:
 
   playwright:
     name: playwright
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright has no Chromium build for ubuntu-latest (26.04) yet
 
     services:
       postgres:
@@ -83,7 +83,6 @@ jobs:
           --health-timeout 5s
           --health-retries 8
           --health-start-period 10s
-
 
     env:
       DATABASE_URL: postgresql://stayops:stayops@localhost:5432/stayops
@@ -150,7 +149,7 @@ jobs:
 
   lighthouse:
     name: lighthouse budget
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright has no Chromium build for ubuntu-latest (26.04) yet
 
     services:
       postgres:

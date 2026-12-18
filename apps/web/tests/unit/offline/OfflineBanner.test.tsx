@@ -105,12 +105,19 @@ describe("OfflineBanner", () => {
 
   it("says the data is from the newest Today or Calendar answer, not a small query", () => {
     const at = new Date();
-    at.setUTCHours(11, 32, 0, 0); // 14:32 in Athens (summer time)
+    at.setUTCHours(11, 32, 0, 0);
+    // 14:32 in Athens in summer, 13:32 in winter.
+    const athens = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Athens",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(at);
     setNavigatorOnline(false);
     renderBanner(withData(at.getTime()));
     const banner = screen.getByRole("status");
     expect(banner.textContent).toContain("Χωρίς σύνδεση στο ίντερνετ.");
-    expect(banner.textContent).toContain("14:32");
+    expect(banner.textContent).toContain(athens);
     expect(banner.textContent).toContain("Δεν μπορείτε να κάνετε αλλαγές μέχρι να επανέλθει.");
   });
 
