@@ -1,7 +1,7 @@
 import { isIsoDate, daysBetween, type IsoDate } from "@stay-ops/domain";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { applyArrangement, proposeArrangement } from "@/server/useCases/arrangeMonth";
+import { ARRANGE_LIMIT, applyArrangement, proposeArrangement } from "@/server/useCases/arrangeWaiting";
 import { getCalendarRange } from "@/server/useCases/calendarRange";
 import { createTRPCRouter, operatorProcedure, userProcedure } from "../trpc";
 
@@ -28,10 +28,8 @@ export const calendarRouter = createTRPCRouter({
       return getCalendarRange(input.from, input.to, new Date(), { withPrices });
     }),
 
-  /** "Τακτοποίησε τον μήνα": where the planner would put every booking of the month that needs an apartment. */
-  arrangePreview: operatorProcedure
-    .input(z.object({ month: z.string().regex(/^\d{4}-\d{2}$/) }))
-    .query(({ input }) => proposeArrangement(input.month)),
+  /** "Βάλτε τις όλες σε διαμέρισμα": where the planner would put every booking that needs an apartment. */
+  arrangePreview: operatorProcedure.query(() => proposeArrangement()),
 
   /** Apply the preview as shown, all or nothing. */
   arrangeApply: operatorProcedure
@@ -45,7 +43,7 @@ export const calendarRouter = createTRPCRouter({
               expectedVersion: z.number().int().nonnegative(),
             }),
           )
-          .max(200),
+          .max(ARRANGE_LIMIT),
       }),
     )
     .mutation(({ ctx, input }) => applyArrangement({ ...input, actorUserId: ctx.user.userId })),

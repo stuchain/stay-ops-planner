@@ -141,13 +141,13 @@
     "placeHere": "Put here",
     "placeIn": "Put here: {room}",
     "arrange": {
-      "title": "Arrange: {month}",
+      "title": "Put them all in an apartment",
       "loading": "Preparing the proposal",
-      "intro": "This is how the month's bookings without an apartment would be placed. Everything already in an apartment stays where it is. Proposals show with a dashed outline on the calendar.",
+      "intro": "This is how every waiting booking would be placed. Everything already in an apartment stays where it is. Proposals show with a dashed outline on the calendar.",
       "placedHeading": "{count, plural, one {# booking will get an apartment} other {# bookings will get an apartment}}",
       "unplacedHeading": "{count, plural, one {# booking fits nowhere} other {# bookings fit nowhere}}",
       "unplacedNote": "No apartment is free for all their nights. They stay in the “Need an apartment” list.",
-      "nothing": "Every booking this month already has an apartment.",
+      "nothing": "Every booking already has an apartment.",
       "apply": "{count, plural, one {Apply (# booking)} other {Apply (# bookings)}}",
       "cancel": "Cancel",
       "applied": "{count, plural, one {# booking placed} other {# bookings placed}}"
@@ -165,6 +165,8 @@
     }
   },
   "booking": {
+    "stillWaiting": "Still waiting: {guest}",
+    "nextWaiting": "Next booking",
     "title": "Booking",
     "people": "People",
     "amount": "Amount",
@@ -1250,6 +1252,8 @@
     "excluded": "{count, plural, one {# request or unpaid cancellation is} other {# requests or unpaid cancellations are}} not shown in the list, because they do not count in the totals."
   },
   "turnovers": {
+    "whoComes": "Arriving:",
+    "whoStays": "Staying:",
     "title": "Cleaning",
     "loading": "Loading the cleaning schedule",
     "todayTag": "Today",

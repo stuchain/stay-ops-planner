@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IsoDate } from "@stay-ops/domain";
 import type { ArrangeProposal, CalendarRoom } from "@/api/types";
-import { ArrangeMonthPanel } from "@/features/calendar/ArrangeMonthPanel";
+import { ArrangePanel } from "@/features/calendar/ArrangePanel";
 import { render, screen, waitFor } from "../intl";
 
 const iso = (s: string) => s as IsoDate;
@@ -16,8 +16,8 @@ vi.mock("@/api/client", () => ({
   useTRPC: () => ({
     calendar: {
       arrangePreview: {
-        queryOptions: (input: { month: string }) => ({
-          queryKey: ["calendar.arrangePreview", input],
+        queryOptions: () => ({
+          queryKey: ["calendar.arrangePreview"],
           queryFn: async () => proposal,
         }),
       },
@@ -44,18 +44,17 @@ function show(onPreview = vi.fn(), onClose = vi.fn()) {
   render(
     <Wrap>
       <div id="new-ui-root">
-        <ArrangeMonthPanel month={iso("2030-07-01")} rooms={ROOMS} onPreview={onPreview} onClose={onClose} />
+        <ArrangePanel open rooms={ROOMS} onPreview={onPreview} onClose={onClose} />
       </div>
     </Wrap>,
   );
   return { onPreview, onClose };
 }
 
-describe("ArrangeMonthPanel", () => {
+describe("ArrangePanel", () => {
   beforeEach(() => {
     applyFn.mockReset();
     proposal = {
-      month: iso("2030-07-01"),
       placements: [
         {
           bookingId: "b1",
@@ -116,10 +115,10 @@ describe("ArrangeMonthPanel", () => {
     });
   });
 
-  it("says so when every booking of the month already has an apartment", async () => {
-    proposal = { month: iso("2030-07-01"), placements: [], unplaced: [] };
+  it("says so when every booking already has an apartment", async () => {
+    proposal = { placements: [], unplaced: [] };
     show();
-    expect(await screen.findByText("Όλες οι κρατήσεις αυτού του μήνα έχουν ήδη διαμέρισμα.")).toBeInTheDocument();
+    expect(await screen.findByText("Όλες οι κρατήσεις έχουν ήδη διαμέρισμα.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Εφαρμογή/ })).not.toBeInTheDocument();
   });
 });

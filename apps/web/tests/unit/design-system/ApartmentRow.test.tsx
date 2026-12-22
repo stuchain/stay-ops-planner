@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "../intl";
 import axe from "axe-core";
-import { ApartmentRow } from "@/ui/ApartmentRow";
+import { ApartmentRow, ROW_LABEL_WIDTH } from "@/ui/ApartmentRow";
 
 async function expectNoViolations(container: HTMLElement) {
   const results = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
@@ -20,6 +20,12 @@ describe("ApartmentRow", () => {
     expect(screen.getByRole("group", { name: "Onar" })).toHaveClass("h-row");
     expect(screen.queryByText("Ελεύθερο")).toBeNull();
     await expectNoViolations(container);
+  });
+
+  it("keeps the label cell's width in pixels, so the days line up at every text size", () => {
+    render(<ApartmentRow name="Onar" capacity={4} />);
+    const label = screen.getByText("έως 4 άτομα").parentElement!;
+    expect(label.style.width).toBe(`${ROW_LABEL_WIDTH}px`);
   });
 
   it("free drop state", async () => {

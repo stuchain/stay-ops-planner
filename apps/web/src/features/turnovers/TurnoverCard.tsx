@@ -33,7 +33,7 @@ export function GuestLine({ task }: { task: TurnoverTask }) {
   const people = peopleText(task.guest.party);
   return (
     <>
-      <strong className="font-semibold">{guest}</strong>
+      {t(task.kind === "S" ? "whoStays" : "whoComes")} <strong className="font-semibold">{guest}</strong>
       {people ? ` · ${people}` : null}
     </>
   );

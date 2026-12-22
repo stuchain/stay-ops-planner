@@ -103,7 +103,7 @@ describe("TurnoversScreen", () => {
     // The numbered apartment, the kind and who comes; babies count as children. No times, no who leaves.
     expect(item).toHaveTextContent("1 - Onar");
     expect(item).toHaveTextContent("A-A");
-    expect(item).toHaveTextContent("Nikos Georgiou · 2 ενήλικες, 2 παιδιά");
+    expect(item).toHaveTextContent("Έρχεται: Nikos Georgiou · 2 ενήλικες, 2 παιδιά");
     expect(item.textContent).not.toMatch(/\d{2}:\d{2}/);
     expect(item).not.toHaveTextContent("Maria");
     expect(screen.queryByText("Δεν έχει γίνει")).not.toBeInTheDocument();
@@ -133,7 +133,7 @@ describe("TurnoversScreen", () => {
     show();
     const items = await screen.findAllByRole("listitem");
     expect(items[0]).toHaveTextContent("S");
-    expect(items[0]).toHaveTextContent("Anna Lind · 1 ενήλικας");
+    expect(items[0]).toHaveTextContent("Μένει: Anna Lind · 1 ενήλικας");
     expect(items[1]).toHaveTextContent("3 - Iris");
     expect(items[1]).toHaveTextContent("Δεν έχει κράτηση ακόμα");
   });

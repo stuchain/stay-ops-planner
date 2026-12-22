@@ -25,6 +25,8 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "color" 
   channelLabels?: Partial<Record<BookingChannel, string>>;
   /** How many people stay (adults and children). Written out ("2 άτομα"); left out when unknown. */
   people?: number | null | undefined;
+  /** A short stay: no logo (the colour already says the channel), so the name has the room. */
+  compact?: boolean;
   /** Extra text after the nights, such as the Dev mode price per night. */
   detail?: string | undefined;
   /**
@@ -123,6 +125,7 @@ export function BookingBar({
   fromRoom,
   lifted = false,
   noTitle = false,
+  compact = false,
   className,
   style,
   type = "button",
@@ -168,7 +171,8 @@ export function BookingBar({
       style={style as CSSProperties}
       data-channel={channelLook(channel)}
       className={cn(
-        "flex h-14 min-w-0 items-center overflow-clip rounded-sm px-3 text-left transition-[box-shadow,opacity] select-none",
+        "flex h-14 min-w-0 items-center overflow-clip rounded-sm text-left transition-[box-shadow,opacity] select-none",
+        compact ? "px-2" : "px-3",
         pending
           ? "border-2 border-dashed border-text-muted bg-surface-muted text-text-muted"
           : needsRoom
@@ -189,7 +193,7 @@ export function BookingBar({
         className={cn("flex min-w-0 items-center gap-2", stickyLeft !== undefined && "sticky")}
         style={stickyLeft !== undefined ? { left: stickyLeft } : undefined}
       >
-        <ChannelLogo channel={channel} label={channelLabel} muted={pending || needsRoom} />
+        {compact ? null : <ChannelLogo channel={channel} label={channelLabel} muted={pending || needsRoom} />}
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-sm font-bold">{shownGuest ?? guest}</span>
           {/* The people come first so they still show on short stays, where the rest is cut off. */}

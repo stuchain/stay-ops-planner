@@ -39,6 +39,9 @@ export type BookingPanelProps = {
   confirm: MoveRequest | null;
   moving: boolean;
   onMove: (request: MoveRequest) => void;
+  /** Another booking still waiting for an apartment, offered right after this one was placed. */
+  next?: CalendarBooking | null;
+  onNext?: (bookingId: string) => void;
   onCancelConfirm: () => void;
   onClose: () => void;
   /** Tells the screen whether the edit form has unsaved changes. */
@@ -414,6 +417,8 @@ export function BookingPanel({
   confirm,
   moving,
   onMove,
+  next = null,
+  onNext = noop,
   onCancelConfirm,
   onClose,
   onDirtyChange = noop,
@@ -483,6 +488,20 @@ export function BookingPanel({
             moving={moving}
             onMove={onMove}
           />
+
+          {next ? (
+            <div
+              data-testid="next-waiting"
+              className="border-warning bg-warning-soft rounded-sm flex flex-col gap-3 border px-4 py-3"
+            >
+              <p className="font-semibold">
+                {t("booking.stillWaiting", { guest: next.guestName ?? t("common.noName") })}
+              </p>
+              <Button variant="primary" size="lg" className="self-start" onClick={() => onNext(next.id)}>
+                {t("booking.nextWaiting")}
+              </Button>
+            </div>
+          ) : null}
 
           <Folds
             key={`folds-${booking.id}`}

@@ -73,7 +73,7 @@ function RoomRow({ room, guests }: { room: AvailabilityRoom; guests: number | nu
   );
 }
 
-function Results({ data, guests }: { data: AvailabilityData; guests: number | null }) {
+function Results({ data, guests, checkin }: { data: AvailabilityData; guests: number | null; checkin: IsoDate }) {
   const t = useTranslations("free");
   const free = data.rooms.filter((r) => r.available);
   const busy = data.rooms.filter((r) => !r.available);
@@ -108,7 +108,10 @@ function Results({ data, guests }: { data: AvailabilityData; guests: number | nu
           </ul>
         </section>
       ) : null}
-      <Link href="/app/calendar" className={cn(buttonBase, buttonVariants.secondary, buttonSizes.lg, "self-start")}>
+      <Link
+        href={`/app/calendar?date=${checkin}`}
+        className={cn(buttonBase, buttonVariants.secondary, buttonSizes.lg, "self-start")}
+      >
         <CalendarDays size={24} aria-hidden="true" />
         {t("toCalendar")}
       </Link>
@@ -230,7 +233,7 @@ export function FreeScreen() {
         )
       ) : availability.data ? (
         <div className={cn(availability.isPlaceholderData && "opacity-60")}>
-          <Results data={availability.data} guests={guests} />
+          <Results data={availability.data} guests={guests} checkin={checkin} />
         </div>
       ) : availability.error ? (
         <ErrorState message={errorText(availability.error)} onRetry={() => void availability.refetch()} />

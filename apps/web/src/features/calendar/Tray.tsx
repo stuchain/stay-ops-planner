@@ -18,10 +18,20 @@ export type TrayProps = {
   /** "Βάλτε τις όλες σε διαμέρισμα": opens the month's automatic placement. Only given when something can be placed. */
   onArrange?: () => void;
   arrangeDisabled?: boolean;
+  /** A booking is being placed: only the title line stays, so all the apartments fit on the screen. */
+  folded?: boolean;
 };
 
 /** "Χρειάζονται διαμέρισμα": new bookings waiting for an apartment, above the rows. */
-export function Tray({ bookings, selectedId, acceptsDrop, onOpen, onArrange, arrangeDisabled = false }: TrayProps) {
+export function Tray({
+  bookings,
+  selectedId,
+  acceptsDrop,
+  onOpen,
+  onArrange,
+  arrangeDisabled = false,
+  folded = false,
+}: TrayProps) {
   const t = useTranslations("calendar.tray");
   const { setNodeRef, isOver } = useDroppable({ id: "tray", disabled: !acceptsDrop });
   return (
@@ -34,7 +44,7 @@ export function Tray({ bookings, selectedId, acceptsDrop, onOpen, onArrange, arr
         isOver && "bg-warning-soft",
       )}
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <div className={cn("flex flex-wrap items-center justify-between gap-3", !folded && "mb-3")}>
         <h2 id="tray-title" className="text-base flex items-center gap-2 font-semibold">
           <Inbox size={24} strokeWidth={2} aria-hidden="true" />
           {t("title")}
@@ -46,7 +56,7 @@ export function Tray({ bookings, selectedId, acceptsDrop, onOpen, onArrange, arr
           </Button>
         ) : null}
       </div>
-      {bookings.length === 0 ? (
+      {folded ? null : bookings.length === 0 ? (
         <p className="text-text-muted text-sm">{acceptsDrop ? t("dropHere") : t("allPlaced")}</p>
       ) : (
         <ul className="flex flex-wrap gap-3">

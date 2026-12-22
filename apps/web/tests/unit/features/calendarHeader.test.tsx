@@ -83,4 +83,14 @@ describe("Tray", () => {
     );
     expect(screen.queryByRole("button", { name: "Βάλτε τις όλες σε διαμέρισμα" })).toBeNull();
   });
+
+  it("keeps only its title line while a booking is being placed", () => {
+    render(
+      <DndContext>
+        <Tray bookings={[waiting]} selectedId="b1" acceptsDrop={false} onOpen={() => {}} folded />
+      </DndContext>,
+    );
+    expect(screen.getByRole("heading", { name: /Χρειάζονται διαμέρισμα/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Olivia Brown/ })).toBeNull();
+  });
 });

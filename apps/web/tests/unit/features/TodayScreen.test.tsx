@@ -58,6 +58,7 @@ const EMPTY: TodaySummary = {
   tomorrowArrivals: [],
   tomorrowDepartures: [],
   needsApartment: 0,
+  firstWaiting: null,
   gaps: [],
 };
 
@@ -118,12 +119,16 @@ describe("TodayScreen", () => {
       ],
       departures: [stay({ id: "b4", guestName: "Nikos Leaving", nights: 7, checkin: iso("2030-06-03") })],
       needsApartment: 2,
+      firstWaiting: { id: "b7", checkin: iso("2030-06-12") },
     };
     const { container } = show(summary);
 
     const needs = within(await screen.findByRole("region", { name: "Χρειάζονται διαμέρισμα" }));
     expect(needs.getByText("2 κρατήσεις χρειάζονται διαμέρισμα")).toBeInTheDocument();
-    expect(needs.getByRole("link", { name: "Βάλτε τις σε διαμέρισμα" })).toHaveAttribute("href", "/app/calendar");
+    expect(needs.getByRole("link", { name: "Βάλτε τις σε διαμέρισμα" })).toHaveAttribute(
+      "href",
+      "/app/calendar?booking=b7&date=2030-06-12&place=1",
+    );
 
     const today = within(screen.getByRole("region", { name: "Σήμερα" }));
     const maria = today.getByRole("link", { name: /Maria Papadopoulou/ });

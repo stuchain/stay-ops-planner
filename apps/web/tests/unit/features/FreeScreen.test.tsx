@@ -99,7 +99,10 @@ describe("FreeScreen", () => {
     const busy = within(screen.getByRole("region", { name: "Κλεισμένα" }));
     expect(busy.getByText("Κλεισμένο: Nikos P")).toBeInTheDocument();
     expect(busy.getByText("Κλειστό εκείνες τις μέρες")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Δείτε στο ημερολόγιο" })).toHaveAttribute("href", "/app/calendar");
+    expect(screen.getByRole("link", { name: "Δείτε στο ημερολόγιο" })).toHaveAttribute(
+      "href",
+      "/app/calendar?date=2030-06-10",
+    );
   });
 
   it("counts the nights from the two dates, keeps them for a new arrival and re-asks when guests change", async () => {

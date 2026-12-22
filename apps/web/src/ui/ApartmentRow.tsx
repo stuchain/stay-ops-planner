@@ -23,6 +23,9 @@ type Props = {
   className?: string;
 };
 
+/** Pixels, not rem: the day header is laid out in pixels beside it, so this must not grow with the text size. */
+export const ROW_LABEL_WIDTH = 208;
+
 /** One calendar row: sticky label cell on the left, the day track on the right. */
 export function ApartmentRow({
   name,
@@ -49,11 +52,12 @@ export function ApartmentRow({
     >
       <div
         className={cn(
-          "sticky left-0 z-10 flex w-52 flex-none flex-col justify-center gap-1 border-r border-border px-4",
+          "sticky left-0 z-10 flex flex-none flex-col justify-center gap-1 border-r border-border px-4",
           free ? (small ? "bg-warning-soft" : "bg-success-soft") : "bg-surface",
           (busy || inactive) && "bg-surface-muted",
           inactive && "text-text-muted",
         )}
+        style={{ width: ROW_LABEL_WIDTH }}
       >
         <ApartmentChip
           name={name}
@@ -61,9 +65,12 @@ export function ApartmentRow({
           inactiveLabel={inactiveLabel ?? t("ui.inactive")}
           className="self-start"
         />
-        <span className="text-xs text-text-muted">
-          {capacityLabel ? capacityLabel(capacity) : t("common.upToPeople", { count: capacity })}
-        </span>
+        {/* While placing, the free/taken line takes this one's place: three lines are cut with large letters. */}
+        {free || busy ? null : (
+          <span className="text-xs text-text-muted">
+            {capacityLabel ? capacityLabel(capacity) : t("common.upToPeople", { count: capacity })}
+          </span>
+        )}
         {free && small ? (
           <span className="text-xs font-semibold text-warning-text">{t("ui.freeSmall")}</span>
         ) : free ? (

@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { CHANNEL_STYLE } from "@/ui/BookingBar";
 import { cn } from "@/ui/cn";
 
-/** One line above the calendar saying what the bar colours mean (Stelios, 2026-12-18). */
+/** One line under the calendar saying what the bar colours mean (Stelios, 2026-12-18). */
 export function ColourKey() {
   const t = useTranslations();
   const swatch = "inline-block h-4 w-7 flex-none rounded-sm";

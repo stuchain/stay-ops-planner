@@ -83,7 +83,7 @@
 
   --spacing-target: 44px;
   --spacing-button: 56px;
-  --spacing-sidebar: 240px;
+  --spacing-sidebar: var(--so-sidebar);
   --spacing-panel: 420px;
   --spacing-row: 88px;
   --container-content: 1440px;
@@ -112,12 +112,13 @@
   --so-danger-soft: #fdecea;
   --so-focus: #1e4b8f;
   --so-on-accent: #ffffff;
+  --so-sidebar: 240px;
 }
 
 /*
  * Text size (Settings): the root font size is 100% (16px) normally, 111% (base text 20px) for "large"
  * and 122% (base text 22px) for "xlarge". Tailwind sizes and spacing are rem, so the whole new UI
- * grows with it; px values (sidebar width, 44px targets' minimums) stay fixed.
+ * grows with it; px values (panel width, 44px targets' minimums) stay fixed.
  */
 html:has([data-ui="new"][data-text-size="large"]) {
   font-size: 111.11%;
@@ -125,6 +126,15 @@ html:has([data-ui="new"][data-text-size="large"]) {
 
 html:has([data-ui="new"][data-text-size="xlarge"]) {
   font-size: 122.22%;
+}
+
+/* The menu's words grow too, so the sidebar widens a little or they are cut. */
+[data-ui="new"][data-text-size="large"] {
+  --so-sidebar: 256px;
+}
+
+[data-ui="new"][data-text-size="xlarge"] {
+  --so-sidebar: 284px;
 }
 
 /* Theme setting (Settings > Εμφάνιση): light (default), dark, or follow the device ("system"). */

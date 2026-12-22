@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IsoDate } from "@stay-ops/domain";
 import { cleanup, render, screen, within } from "../intl";
 import type { BookingDetails, CalendarBooking, CalendarRoom, Suggestion } from "@/api/types";
-import { BookingPanel } from "@/features/calendar/BookingPanel";
+import { BookingPanel, type BookingPanelProps } from "@/features/calendar/BookingPanel";
 import { DEFAULT_TEMPLATES } from "@/i18n/guestMessages/defaults";
 
 vi.mock("next/link", () => ({
@@ -97,7 +97,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function show(b: CalendarBooking, onMove = vi.fn(), onDirtyChange = vi.fn()) {
+function show(b: CalendarBooking, onMove = vi.fn(), onDirtyChange = vi.fn(), extra: Partial<BookingPanelProps> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
@@ -111,6 +111,7 @@ function show(b: CalendarBooking, onMove = vi.fn(), onDirtyChange = vi.fn()) {
         onCancelConfirm={() => {}}
         onClose={() => {}}
         onDirtyChange={onDirtyChange}
+        {...extra}
       />
     </QueryClientProvider>,
   );
@@ -181,6 +182,17 @@ describe("BookingPanel", () => {
     expect(await within(panel).findByRole("button", { name: /^Μετακίνηση στο Onar\./ })).toBeEnabled();
     await user.click(row(panel, "Βγάλτε την από το διαμέρισμα"));
     expect(onMove).toHaveBeenCalledWith({ booking: expect.objectContaining({ id: "b1" }), roomId: null });
+  });
+
+  it("offers the next waiting booking right after one was placed", async () => {
+    const user = userEvent.setup();
+    const onNext = vi.fn();
+    const placed = booking({ assignment: { roomId: "cosmos", pinned: true } } as Partial<CalendarBooking>);
+    const next = booking({ id: "b2", guestName: "Pierre Dubois" });
+    const panel = show(placed, vi.fn(), vi.fn(), { next, onNext });
+    expect(within(panel).getByText("Περιμένει ακόμα: Pierre Dubois")).toBeTruthy();
+    await user.click(row(panel, "Επόμενη κράτηση"));
+    expect(onNext).toHaveBeenCalledWith("b2");
   });
 
   it("keeps Αλλαγή στοιχείων open while the form has unsaved changes", async () => {

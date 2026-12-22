@@ -271,6 +271,30 @@ for (const viewport of VIEWPORTS) {
       await expectInRoom(page, ROOM.beta, FAR.guest);
     });
 
+    test("offers the next waiting booking after one is placed", async ({ page }) => {
+      await openPanel(page, bar(tray(page), GUEST.trayClick));
+      // The tray folds while placing, so every apartment is on screen.
+      await expect(bar(tray(page), GUEST.trayDrag)).toHaveCount(0);
+      await moveButton(page, ROOM.alpha).click();
+      await expect(panel(page).getByRole("heading", { name: `Στο ${ROOM.alpha}` })).toBeVisible();
+      await panel(page).getByRole("button", { name: "Επόμενη κράτηση" }).click();
+      await expect(panel(page).getByRole("heading", { name: "Σε ποιο διαμέρισμα;" })).toBeVisible();
+      await expect(panel(page).getByRole("heading", { name: GUEST.trayClick, exact: true })).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(bar(tray(page), GUEST.trayDrag)).toBeVisible();
+    });
+
+    test("days and bookings line up with the largest letters", async ({ page }) => {
+      const left = (l: Locator) => l.evaluate((el) => el.getBoundingClientRect().left);
+      const grid = page.getByRole("region", { name: "Ημερολόγιο διαμερισμάτων" });
+      const gap = async () =>
+        (await left(bar(room(page, ROOM.alpha), GUEST.placedInAlpha))) -
+        (await left(grid.locator(".bg-accent").first()));
+      const normal = await gap();
+      await page.evaluate(() => document.querySelector("[data-ui=new]")!.setAttribute("data-text-size", "xlarge"));
+      expect(Math.abs((await gap()) - normal)).toBeLessThan(2);
+    });
+
     test("dragging a tray booking months away brings its dates on screen and drops it in place", async ({ page }) => {
       await addFarTrayFixture();
       await reload(page);

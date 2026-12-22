@@ -2,9 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, CircleAlert, Wand2 } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useEffect } from "react";
-import type { IsoDate } from "@stay-ops/domain";
 import { useTRPC } from "@/api/client";
 import { useOnline } from "@/api/online";
 import { readClientError, useErrorText } from "@/api/errors";
@@ -18,9 +17,8 @@ import { Skeleton } from "@/ui/Skeleton";
 import { showToast } from "@/ui/Toast";
 import { recommendationText } from "./recommendation";
 
-export type ArrangeMonthPanelProps = {
-  /** First day of the month to arrange, or null when the panel is closed. */
-  month: IsoDate | null;
+export type ArrangePanelProps = {
+  open: boolean;
   rooms: CalendarRoom[];
   /** The preview's placements, to highlight on the grid while the panel is open. */
   onPreview: (placements: Map<string, string>) => void;
@@ -100,24 +98,23 @@ function Proposal({ data, rooms }: { data: ArrangeProposal; rooms: CalendarRoom[
   );
 }
 
-/** "Τακτοποίησε τον μήνα": a preview of where the planner puts the month's unplaced bookings, applied in one go. */
-export function ArrangeMonthPanel({ month, rooms, onPreview, onClose }: ArrangeMonthPanelProps) {
+/** "Βάλτε τις όλες σε διαμέρισμα": a preview of where the planner puts every waiting booking, applied in one go. */
+export function ArrangePanel({ open, rooms, onPreview, onClose }: ArrangePanelProps) {
   const t = useTranslations("calendar.arrange");
   const online = useOnline();
-  const locale = useLocale();
   const errorText = useErrorText();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const preview = useQuery({
-    ...trpc.calendar.arrangePreview.queryOptions({ month: (month ?? "").slice(0, 7) }),
-    enabled: month !== null,
+    ...trpc.calendar.arrangePreview.queryOptions(),
+    enabled: open,
     // Always plan from the latest data when the panel opens.
     staleTime: 0,
     gcTime: 0,
   });
   const apply = useMutation(trpc.calendar.arrangeApply.mutationOptions({ meta: { handlesErrors: true } }));
 
-  const data = month !== null ? preview.data : undefined;
+  const data = open ? preview.data : undefined;
   useEffect(() => {
     onPreview(new Map((data?.placements ?? []).map((p) => [p.bookingId, p.roomId])));
   }, [data, onPreview]);
@@ -144,23 +141,14 @@ export function ArrangeMonthPanel({ month, rooms, onPreview, onClose }: ArrangeM
     }
   }
 
-  const monthName =
-    month === null
-      ? ""
-      : new Intl.DateTimeFormat(locale === "el" ? "el-GR" : "en-GB", {
-          month: "long",
-          year: "numeric",
-          timeZone: "UTC",
-        }).format(new Date(`${month}T00:00:00Z`));
-
   return (
     <SidePanel
-      open={month !== null}
+      open={open}
       onOpenChange={(next) => (next ? undefined : onClose())}
       title={
         <span className="flex items-center gap-2">
           <Wand2 size={24} aria-hidden="true" />
-          {t("title", { month: monthName })}
+          {t("title")}
         </span>
       }
       footer={

@@ -6,15 +6,15 @@ import { useLocale, useTranslations } from "next-intl";
 import { memo, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { addDays, shortGaps, type GapNights, type IsoDate } from "@stay-ops/domain";
 import type { CalendarBlock, CalendarBooking, CalendarRoom } from "@/api/types";
-import { ApartmentRow } from "@/ui/ApartmentRow";
+import { ApartmentRow, ROW_LABEL_WIDTH } from "@/ui/ApartmentRow";
 import { cn } from "@/ui/cn";
 import { formatDay, type UiLocale } from "@/ui/format";
 import { barName } from "./barName";
 import { DraggableBar, type BarPiece } from "./DraggableBar";
 import { dateAt, dayIndex, monthsBetween, type DrawnDaysStore, type Span } from "./timeline";
 
-/** Width of the sticky apartment column (ApartmentRow's label cell, w-52). */
-export const LABEL_WIDTH = 208;
+/** Width of the sticky apartment column (ApartmentRow's label cell). */
+export const LABEL_WIDTH = ROW_LABEL_WIDTH;
 
 /** `small`: free, but the booking has more people than the apartment holds. */
 export type DropState = { state: "free" | "busy"; guest?: string; small?: boolean } | null;
@@ -74,6 +74,9 @@ function weekdayOf(date: IsoDate): number {
   return new Date(`${date}T00:00:00Z`).getUTCDay();
 }
 
+/** Narrowest day column that still fits "Κυρ" above the number, also with the largest letters. */
+const MIN_WEEKDAY_WIDTH = 40;
+
 function DayHeader({
   span,
   dayWidth,
@@ -92,7 +95,7 @@ function DayHeader({
       style={{ width: LABEL_WIDTH + span.days * dayWidth }}
     >
       <div className="border-border bg-surface sticky left-0 z-30 flex-none border-r" style={{ width: LABEL_WIDTH }} />
-      <div className="relative h-[76px] flex-1">
+      <div className="relative h-[4.75rem] flex-1">
         {months.map((m) => (
           <div
             key={m.start}
@@ -125,7 +128,7 @@ function DayHeader({
               style={{ left: i * dayWidth, width: dayWidth }}
               title={isOverbooked ? t("calendar.overbooked") : undefined}
             >
-              {dayWidth >= 80 ? <span>{t("common.weekdayShort", { day: String(weekday) })}</span> : null}
+              {dayWidth >= MIN_WEEKDAY_WIDTH ? <span>{t("common.weekdayShort", { day: String(weekday) })}</span> : null}
               <span>{Number(date.slice(8, 10))}</span>
               {isOverbooked ? (
                 <span
@@ -510,7 +513,7 @@ function PastUnplacedRow({
         onClick={toggle}
         aria-expanded={open}
         data-testid="past-unplaced-toggle"
-        className="border-border bg-surface-muted hover:bg-surface sticky left-0 z-10 flex w-52 flex-none items-center gap-2 border-r px-4 text-left"
+        className="border-border bg-surface-muted hover:bg-surface sticky left-0 z-10 flex flex-none items-center gap-2 border-r px-4 text-left"
         style={{ width: LABEL_WIDTH }}
       >
         <ChevronDown

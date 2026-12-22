@@ -82,6 +82,7 @@ describe("getTodaySummary", () => {
       tomorrowArrivals: [],
       tomorrowDepartures: [],
       needsApartment: 0,
+      firstWaiting: null,
       gaps: [],
     });
   });
@@ -134,13 +135,15 @@ describe("getTodaySummary", () => {
     expect(summary.departures).toEqual([]);
     expect(summary.tomorrowArrivals).toEqual([]);
     expect(summary.needsApartment).toBe(1);
+    // Counted, but it cannot be placed yet, so there is none to open.
+    expect(summary.firstWaiting).toBeNull();
   });
 
   it("counts bookings that still need an apartment, as the calendar tray does", async () => {
     const onar = await room("Onar");
     await booking("Placed", "2030-06-12", "2030-06-14", { roomId: onar.id });
     await booking("Unplaced Soon", "2030-06-12", "2030-06-14");
-    await booking("Unplaced Now", "2030-06-08", "2030-06-12");
+    const now = await booking("Unplaced Now", "2030-06-08", "2030-06-12");
     await booking("Unplaced Over Today", "2030-06-07", "2030-06-10");
     await booking("Unplaced Past", "2030-05-01", "2030-05-04");
     await booking("Unplaced Cancelled", "2030-06-12", "2030-06-14", { status: BookingStatus.cancelled });
@@ -148,6 +151,7 @@ describe("getTodaySummary", () => {
     const summary = await getTodaySummary(NOON, "Europe/Athens");
     // Ends today or earlier does not count; unplaced arrivals show in the list with no apartment.
     expect(summary.needsApartment).toBe(2);
+    expect(summary.firstWaiting).toEqual({ id: now.id, checkin: "2030-06-08" });
     expect(names(summary.departures)).toEqual(["Unplaced Over Today"]);
     expect(summary.departures[0]?.room).toBeNull();
   });

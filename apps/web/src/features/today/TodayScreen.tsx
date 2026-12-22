@@ -205,7 +205,15 @@ function Summary({ data }: { data: TodaySummary }) {
           aria-label={t("needs")}
           className="ring-warning ring-2"
         >
-          <Link href="/app/calendar" className={cn(buttonBase, buttonVariants.primary, buttonSizes.lg, "self-start")}>
+          {/* Straight to the first one that waits, already open. */}
+          <Link
+            href={
+              data.firstWaiting
+                ? `/app/calendar?booking=${data.firstWaiting.id}&date=${data.firstWaiting.checkin}&place=1`
+                : "/app/calendar"
+            }
+            className={cn(buttonBase, buttonVariants.primary, buttonSizes.lg, "self-start")}
+          >
             <CalendarDays size={24} aria-hidden="true" />
             {t("placeThem")}
           </Link>

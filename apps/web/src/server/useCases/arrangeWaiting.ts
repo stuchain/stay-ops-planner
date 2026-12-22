@@ -3,7 +3,6 @@ import { BookingStatus, ensureTurnoverCleaningTask, findStayConflict, Prisma } f
 import {
   addDays,
   DomainError,
-  isIsoDate,
   planAssignments,
   type BookingToPlace,
   type IsoDate,
@@ -41,47 +40,32 @@ export type ArrangeUnplaced = {
 };
 
 export type ArrangeProposal = {
-  /** First day of the month, `YYYY-MM-01`. */
-  month: IsoDate;
   placements: ArrangePlacement[];
   unplaced: ArrangeUnplaced[];
 };
 
 const PLACEABLE: BookingStatus[] = [BookingStatus.confirmed, BookingStatus.needs_reassignment];
 
-/** `YYYY-MM` (or any date in the month) to the month's first day and the next month's first day. */
-export function monthBounds(month: string): { start: IsoDate; end: IsoDate } {
-  const first = `${month.slice(0, 7)}-01`;
-  if (!isIsoDate(first)) throw new DomainError("VALIDATION");
-  const [y, m] = [Number(first.slice(0, 4)), Number(first.slice(5, 7))];
-  const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
-  return { start: first as IsoDate, end: next as IsoDate };
-}
+/** At most this many in one go, soonest first; the same limit as calendar.arrangeApply. */
+export const ARRANGE_LIMIT = 200;
 
 /**
- * What "Τακτοποίησε τον μήνα" would do: every confirmed booking in the month that still needs an apartment,
+ * What "Βάλτε τις όλες σε διαμέρισμα" would do: every confirmed booking that still needs an apartment, in any month,
  * placed with the planner around everything already placed and every closed period. Nothing already in an
  * apartment moves (pinned or not), and stays that are over are left out.
  */
-export async function proposeArrangement(month: string, now = new Date()): Promise<ArrangeProposal> {
-  const { start, end } = monthBounds(month);
-  const today = todayIso(now);
-  const from = start > today ? start : today;
-
-  const candidates =
-    from >= end
-      ? []
-      : await prisma.booking.findMany({
-          where: {
-            status: { in: PLACEABLE },
-            assignments: { none: {} },
-            checkinDate: { lt: isoToDbDate(end) },
-            checkoutDate: { gt: isoToDbDate(from) },
-          },
-          select: bookingSliceSelect,
-          orderBy: [{ checkinDate: "asc" }, { id: "asc" }],
-        });
-  if (candidates.length === 0) return { month: start, placements: [], unplaced: [] };
+export async function proposeArrangement(now = new Date()): Promise<ArrangeProposal> {
+  const candidates = await prisma.booking.findMany({
+    where: {
+      status: { in: PLACEABLE },
+      assignments: { none: {} },
+      checkoutDate: { gt: isoToDbDate(todayIso(now)) },
+    },
+    select: bookingSliceSelect,
+    orderBy: [{ checkinDate: "asc" }, { id: "asc" }],
+    take: ARRANGE_LIMIT,
+  });
+  if (candidates.length === 0) return { placements: [], unplaced: [] };
 
   const slices = candidates.map(toBookingSlice);
   // The window covers every candidate's whole stay plus a night either side (for the single-night-gap rule).
@@ -143,7 +127,7 @@ export async function proposeArrangement(month: string, now = new Date()): Promi
       unplaced.push({ bookingId: s.id, ...base });
     }
   }
-  return { month: start, placements, unplaced };
+  return { placements, unplaced };
 }
 
 export type ApplyArrangementInput = {

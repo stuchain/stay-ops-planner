@@ -46,6 +46,8 @@ export type TodaySummary = {
   tomorrowDepartures: TodayStay[];
   /** Bookings without an apartment whose stay has not ended (same rule as the calendar tray). */
   needsApartment: number;
+  /** The soonest of those that can be placed now (not one awaiting confirmation), to open it directly. */
+  firstWaiting: { id: string; checkin: IsoDate } | null;
   /** Short empty gaps in the next GAP_LOOKAHEAD_DAYS days, soonest first. */
   gaps: TodayGap[];
 };
@@ -63,7 +65,7 @@ export async function getTodaySummary(now = new Date(), timeZone: string = appTi
   const notCancelled = { status: { not: BookingStatus.cancelled } };
 
   const horizon = isoToDbDate(addDays(today, GAP_LOOKAHEAD_DAYS));
-  const [rows, needsApartment, placed, blocks, rooms] = await Promise.all([
+  const [rows, needsApartment, firstWaiting, placed, blocks, rooms] = await Promise.all([
     prisma.booking.findMany({
       where: { ...notCancelled, OR: [{ checkinDate: { in: days } }, { checkoutDate: { in: days } }] },
       select: {
@@ -75,6 +77,15 @@ export async function getTodaySummary(now = new Date(), timeZone: string = appTi
     }),
     prisma.booking.count({
       where: { ...notCancelled, assignments: { none: {} }, checkoutDate: { gt: isoToDbDate(today) } },
+    }),
+    prisma.booking.findFirst({
+      where: {
+        status: { in: [BookingStatus.confirmed, BookingStatus.needs_reassignment] },
+        assignments: { none: {} },
+        checkoutDate: { gt: isoToDbDate(today) },
+      },
+      select: { id: true, checkinDate: true },
+      orderBy: [{ checkinDate: "asc" }, { id: "asc" }],
     }),
     prisma.booking.findMany({
       where: {
@@ -164,6 +175,7 @@ export async function getTodaySummary(now = new Date(), timeZone: string = appTi
     tomorrowArrivals: stays.filter((s) => s.checkin === tomorrow),
     tomorrowDepartures: leaving.filter((s) => s.checkout === tomorrow),
     needsApartment,
+    firstWaiting: firstWaiting ? { id: firstWaiting.id, checkin: dbDateToIso(firstWaiting.checkinDate) } : null,
     gaps,
   };
 }

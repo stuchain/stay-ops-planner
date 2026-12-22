@@ -69,6 +69,9 @@ export const DraggableBar = memo(DraggableBarInner, (prev, next) => {
   return shallowEqual(prRest, nrRest) && shallowEqual(pp, np) && shallowEqual(ps, ns);
 });
 
+/** Below this many pixels (stays of one or two nights in the month view) the logo leaves no room for a name. */
+const COMPACT_BAR_WIDTH = 110;
+
 function DraggableBarInner({
   booking,
   selected,
@@ -140,6 +143,7 @@ function DraggableBarInner({
       <BookingBar
         guest={guest}
         shownGuest={barName(guest, typeof style?.width === "number" ? style.width : undefined)}
+        compact={typeof style?.width === "number" && style.width < COMPACT_BAR_WIDTH}
         checkin={piece?.start ?? booking.checkin}
         checkout={piece?.end ?? booking.checkout}
         channel={booking.channel}

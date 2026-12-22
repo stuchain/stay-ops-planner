@@ -33,6 +33,13 @@ describe("BookingBar", () => {
     await expectNoViolations(container);
   });
 
+  it("compact: no logo, so a short stay's name has the room", () => {
+    render(<BookingBar {...base} shownGuest="Konstantinou" compact />);
+    expect(screen.queryByRole("img", { name: "Airbnb" })).toBeNull();
+    expect(screen.getByText("Konstantinou")).toBeInTheDocument();
+    expect(screen.getByRole("button")).toHaveAttribute("data-channel", "airbnb");
+  });
+
   it("shows an extra detail after the nights", () => {
     render(<BookingBar {...base} detail="100 €/νύχτα" />);
     expect(screen.getByText("4 νύχτες · 100 €/νύχτα")).toBeInTheDocument();

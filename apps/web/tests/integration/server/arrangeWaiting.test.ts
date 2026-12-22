@@ -1,10 +1,10 @@
 /**
- * P4-1: "Τακτοποίησε τον μήνα" (calendar.arrangePreview / arrangeApply) against a real database.
+ * P4-1: "Βάλτε τις όλες σε διαμέρισμα" (calendar.arrangePreview / arrangeApply) against a real database.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { BookingStatus, Channel, PrismaClient, TURNOVER_TASK_TYPE } from "@stay-ops/db";
 import { DomainError } from "@stay-ops/domain";
-import { applyArrangement, monthBounds, proposeArrangement } from "@/server/useCases/arrangeMonth";
+import { applyArrangement, proposeArrangement } from "@/server/useCases/arrangeWaiting";
 
 const prisma = new PrismaClient();
 const NOW = new Date("2030-06-10T09:00:00Z");
@@ -74,7 +74,7 @@ async function errorCode(promise: Promise<unknown>): Promise<string> {
   throw new Error("expected a DomainError");
 }
 
-describe("arrange the month", () => {
+describe("arrange every waiting booking", () => {
   let actorId: string;
 
   beforeAll(async () => {
@@ -92,11 +92,6 @@ describe("arrange the month", () => {
   const apply = (placements: { bookingId: string; roomId: string; expectedVersion: number }[]) =>
     applyArrangement({ placements, actorUserId: actorId }, NOW);
 
-  it("works out the month's first day and the next month's", () => {
-    expect(monthBounds("2030-12")).toEqual({ start: "2030-12-01", end: "2031-01-01" });
-    expect(monthBounds("2030-07-15")).toEqual({ start: "2030-07-01", end: "2030-08-01" });
-  });
-
   it("proposes only bookings without an apartment and keeps every placement where it is", async () => {
     const onar = await room("Onar", 2);
     const cosmos = await room("Cosmos", 4, true);
@@ -106,14 +101,14 @@ describe("arrange the month", () => {
     const couple = await booking("Couple", "2030-07-10", "2030-07-12");
     await booking("Pending", "2030-07-10", "2030-07-12", { status: BookingStatus.pending });
     await booking("Cancelled", "2030-07-10", "2030-07-12", { status: BookingStatus.cancelled });
-    await booking("Next month", "2030-08-10", "2030-08-12");
+    await booking("Another month", "2030-08-10", "2030-08-12");
 
-    const proposal = await proposeArrangement("2030-07", NOW);
-    expect(proposal.month).toBe("2030-07-01");
+    const proposal = await proposeArrangement(NOW);
     expect(proposal.placements.map((p) => [p.guestName, p.roomId])).toEqual([
       // Cosmos is taken by the placed booking, so the 4-person party goes to Onar with a warning.
       ["Big", onar.id],
       ["Couple", onar.id],
+      ["Another month", onar.id],
     ]);
     expect(proposal.placements[0]!.warnings).toEqual(["OVER_CAPACITY"]);
     expect(proposal.unplaced).toEqual([]);
@@ -128,15 +123,15 @@ describe("arrange the month", () => {
     await booking("Clash", "2030-06-14", "2030-06-16");
     await booking("Over", "2030-06-01", "2030-06-05");
 
-    const proposal = await proposeArrangement("2030-06", NOW);
+    const proposal = await proposeArrangement(NOW);
     expect(proposal.placements).toEqual([]);
     expect(proposal.unplaced.map((u) => u.guestName)).toEqual(["Clash"]);
   });
 
-  it("proposes nothing for a month that is over", async () => {
+  it("proposes nothing when every stay without an apartment is over", async () => {
     await room("Onar", 2);
     await booking("Old", "2030-05-01", "2030-05-03");
-    expect(await proposeArrangement("2030-05", NOW)).toEqual({ month: "2030-05-01", placements: [], unplaced: [] });
+    expect(await proposeArrangement(NOW)).toEqual({ placements: [], unplaced: [] });
   });
 
   it("applies the whole preview with audit rows and a cleaning for each checkout", async () => {
@@ -145,7 +140,7 @@ describe("arrange the month", () => {
     const a = await booking("A", "2030-07-01", "2030-07-05");
     const b = await booking("B", "2030-07-02", "2030-07-04", { status: BookingStatus.needs_reassignment });
 
-    const proposal = await proposeArrangement("2030-07", NOW);
+    const proposal = await proposeArrangement(NOW);
     const result = await apply(
       proposal.placements.map((p) => ({ bookingId: p.bookingId, roomId: p.roomId, expectedVersion: p.version })),
     );
@@ -168,7 +163,7 @@ describe("arrange the month", () => {
     await room("Iris", 2);
     const a = await booking("A", "2030-07-01", "2030-07-05");
     const b = await booking("B", "2030-07-10", "2030-07-12");
-    const proposal = await proposeArrangement("2030-07", NOW);
+    const proposal = await proposeArrangement(NOW);
 
     // Someone placed B by hand meanwhile.
     await prisma.assignment.create({

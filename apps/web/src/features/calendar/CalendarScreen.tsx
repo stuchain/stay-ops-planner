@@ -29,7 +29,7 @@ import { IconButton } from "@/ui/IconButton";
 import { PageHeader } from "@/ui/PageHeader";
 import { Skeleton } from "@/ui/Skeleton";
 import { sheetStart } from "@/features/print/layout";
-import { ArrangeMonthPanel } from "./ArrangeMonthPanel";
+import { ArrangePanel } from "./ArrangePanel";
 import { MoreMenu } from "./MoreMenu";
 import { BookingPanel } from "./BookingPanel";
 import { useUnsavedGuard } from "./useUnsavedGuard";
@@ -139,8 +139,13 @@ export function CalendarScreen({ today }: CalendarScreenProps) {
   // Nights cut off the selected stay with the scissors, waiting for the apartment the guest moved to.
   const [cutFrom, setCutFrom] = useState<{ bookingId: string; day: IsoDate } | null>(null);
   const [confirm, setConfirm] = useState<MoveRequest | null>(null);
-  // "Τακτοποίησε τον μήνα": the month being arranged and the preview's placements, shown on the grid.
-  const [arrangeMonth, setArrangeMonth] = useState<IsoDate | null>(null);
+  // The booking picked from the tray (or with "Βάλτε τις σε διαμέρισμα" on Today, ?place=1) to put in an apartment:
+  // the tray folds while its panel is open, and once it is placed the panel offers the next one.
+  const [pickedId, setPickedId] = useState<string | null>(() =>
+    searchParams?.get("place") === "1" ? searchParams.get("booking") || null : null,
+  );
+  // "Βάλτε τις όλες σε διαμέρισμα": whether its panel is open, and the preview's placements, shown on the grid.
+  const [arranging, setArranging] = useState(false);
   const [proposed, setProposed] = useState<Map<string, string>>(() => new Map());
   const { setDirty, run, dialog } = useUnsavedGuard();
   // Opening another booking or closing the panel asks first when the edit form has unsaved changes.
@@ -153,8 +158,9 @@ export function CalendarScreen({ today }: CalendarScreenProps) {
       run(() => {
         setSelectedId(id);
         setCutFrom(null);
+        setPickedId((picked) => (picked === id ? picked : null));
         if (id === null) setConfirm(null);
-        else setArrangeMonth(null);
+        else setArranging(false);
       });
     },
     [run, selectedId],
@@ -249,6 +255,7 @@ export function CalendarScreen({ today }: CalendarScreenProps) {
   );
   const openFromTray = useCallback(
     (bookingId: string) => {
+      setPickedId(bookingId);
       select(bookingId);
       // After the panel has opened and narrowed the calendar, so the stay is not centred under the panel.
       requestAnimationFrame(() => revealBooking(bookingId));
@@ -348,12 +355,18 @@ export function CalendarScreen({ today }: CalendarScreenProps) {
     run(() => {
       setSelectedId(null);
       setConfirm(null);
-      setArrangeMonth(monthStart(anchor.current));
+      setArranging(true);
     });
   const closeArrange = useCallback(() => {
-    setArrangeMonth(null);
+    setArranging(false);
     setProposed(new Map());
   }, []);
+
+  const picked = selected !== null && selected.id === pickedId && selected.status !== "pending";
+  const nextWaiting =
+    picked && canChange && selected.assignment !== null
+      ? (data.unassigned.find((b) => b.status !== "pending" && b.id !== selected.id) ?? null)
+      : null;
 
   // The green outline in a row: the same move as dropping the bar there.
   const placeable = canChange && placing !== null && placing.booking.status !== "pending";
@@ -400,7 +413,7 @@ export function CalendarScreen({ today }: CalendarScreenProps) {
     <div
       className={cn(
         "flex flex-col gap-4 p-8 phone:p-4",
-        (selected || arrangeMonth) && "pr-[calc(var(--spacing-panel)+2rem)] phone:pr-4",
+        (selected || arranging) && "pr-[calc(var(--spacing-panel)+2rem)] phone:pr-4",
       )}
     >
       <PageHeader
@@ -438,6 +451,7 @@ export function CalendarScreen({ today }: CalendarScreenProps) {
           selectedId={selectedId}
           acceptsDrop={Boolean(dragging?.assignment) && !drag?.from}
           onOpen={openFromTray}
+          folded={picked}
           {...(canChange && data.unassigned.some((b) => b.status !== "pending" && b.checkout > (data.today ?? today))
             ? { onArrange: openArrange, arrangeDisabled: !online }
             : {})}
@@ -460,8 +474,6 @@ export function CalendarScreen({ today }: CalendarScreenProps) {
             </Button>
           </div>
         ) : null}
-
-        <ColourKey />
 
         {data.error && data.rooms.length === 0 ? (
           <ErrorState message={errorText(data.error)} onRetry={data.refetch} />
@@ -504,6 +516,7 @@ export function CalendarScreen({ today }: CalendarScreenProps) {
             )}
           </div>
         )}
+        <ColourKey />
         <DragOverlay dropAnimation={null}>
           {dragging && draggingPlacement ? (
             <BookingBar
@@ -528,11 +541,13 @@ export function CalendarScreen({ today }: CalendarScreenProps) {
         confirm={confirm}
         moving={moving}
         onMove={handleMove}
+        next={nextWaiting}
+        onNext={openFromTray}
         onCancelConfirm={() => setConfirm(null)}
         onClose={() => select(null)}
         onDirtyChange={setDirty}
       />
-      <ArrangeMonthPanel month={arrangeMonth} rooms={data.rooms} onPreview={setProposed} onClose={closeArrange} />
+      <ArrangePanel open={arranging} rooms={data.rooms} onPreview={setProposed} onClose={closeArrange} />
       {dialog}
     </div>
   );

@@ -72,6 +72,7 @@ describe("buildDailyReminder", () => {
     tomorrowArrivals: [],
     tomorrowDepartures: [],
     needsApartment: 0,
+    firstWaiting: null,
     gaps: [],
   };
 
