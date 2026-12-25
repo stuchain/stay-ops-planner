@@ -37,6 +37,7 @@ async function booking(
     total?: number | null;
     payout?: number | null;
     roomId?: string;
+    guestPaid?: number | null;
   } = {},
 ) {
   seq += 1;
@@ -51,6 +52,7 @@ async function booking(
       guestName: `Guest ${seq}`,
       totalValueCents: money.total === undefined ? 30_000 : money.total,
       payoutAmountCents: money.payout === undefined ? 27_000 : money.payout,
+      guestPaidCents: money.guestPaid ?? null,
       currency: "EUR",
       sourceListingId: money.listingId ?? null,
     },
@@ -138,6 +140,34 @@ describe("money ledger", () => {
     const withDeposit = await ledger();
     expect(withDeposit.rows[1]!.shown).toMatchObject({ soloCents: 30_000, prepaymentCents: 10_000 });
     expect(withDeposit.totals.byRentalCents).toEqual([0, 45_000, 0, 0]);
+  });
+
+  it("takes a direct booking's deposit from what Hosthub says the guest paid, never a platform's", async () => {
+    const cosmos = await room("Cosmos", 2);
+    const airbnbListing = await listing(Channel.airbnb, 2);
+    await booking("2030-08-01", {
+      channel: Channel.direct,
+      total: 40_000,
+      payout: null,
+      roomId: cosmos.id,
+      guestPaid: 14_500,
+    });
+    await booking("2030-08-02", { channel: Channel.airbnb, listingId: airbnbListing.id, guestPaid: 30_000 });
+    const l = await ledger();
+    const [direct, airbnb] = l.rows;
+    expect(direct!.shown).toMatchObject({ prepaymentCents: 14_500, soloCents: 25_500 });
+    expect(direct!.shown.rentalCents).toEqual([null, 14_500, null, null]);
+    expect(airbnb!.shown.prepaymentCents).toBeNull();
+
+    // A typed deposit replaces Hosthub's, and ΜΟΝΟΙ follows from the whole price.
+    const { updateLedgerRow } = await edits();
+    await updateLedgerRow({
+      target: { bookingId: direct!.bookingId! },
+      expectedVersion: 0,
+      patch: { prepaymentCents: cents(10_000) },
+      actorUserId,
+    });
+    expect((await ledger()).rows[0]!.shown).toMatchObject({ prepaymentCents: 10_000, soloCents: 30_000 });
   });
 
   it("flags rows that count but have no apartment", async () => {

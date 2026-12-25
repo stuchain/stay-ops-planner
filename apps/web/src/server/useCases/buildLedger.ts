@@ -1,6 +1,7 @@
 import { BookingStatus, Prisma, type Channel } from "@stay-ops/db";
 import {
   applyLedgerOverrides,
+  cents,
   defaultTaxRules,
   incomeFor,
   isRentalIndex,
@@ -193,6 +194,11 @@ export function bookingRow(b: LedgerBooking, basis: IncomeBasis): LedgerRowView 
     listingRentalIndex: b.sourceListing?.rentalIndex ?? null,
     stayedRentalIndex: room?.rentalIndex ?? null,
   });
+  // A direct booking's deposit is what Hosthub says the guest paid; ΜΟΝΟΙ is the rest, as in the sheet.
+  const deposit =
+    b.channel === "direct" && b.status !== BookingStatus.cancelled && b.guestPaidCents !== null
+      ? cents(b.guestPaidCents)
+      : null;
   const auto: LedgerValues = {
     name: (b.guestName ?? "").trim().toUpperCase(),
     guestCount: guestCount(b),
@@ -203,8 +209,8 @@ export function bookingRow(b: LedgerBooking, basis: IncomeBasis): LedgerRowView 
     airbnbCents: b.channel === "airbnb" ? income.grossCents : null,
     bookingCents: b.channel === "booking" ? income.grossCents : null,
     contractCents: null,
-    soloCents: b.channel === "direct" ? income.grossCents : null,
-    prepaymentCents: null,
+    soloCents: b.channel === "direct" ? cents(income.grossCents - (deposit ?? 0)) : null,
+    prepaymentCents: deposit,
     payoutCents: income.payoutCents,
     rentalIndex: bucket.index,
   };

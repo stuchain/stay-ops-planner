@@ -96,12 +96,12 @@ export function applyLedgerOverrides(
     overridden.add(key);
     return o[key] as LedgerValues[K];
   };
-  // A typed deposit comes out of the automatic ΜΟΝΟΙ (the full price), unless ΜΟΝΟΙ was corrected itself.
+  // A typed deposit comes out of the full price in place of Hosthub's, unless ΜΟΝΟΙ was corrected itself.
   const prepaid = pick("prepaymentCents");
   const solo =
-    has(o, "soloCents") || !has(o, "prepaymentCents") || auto.soloCents === null || prepaid === null
+    has(o, "soloCents") || !has(o, "prepaymentCents") || auto.soloCents === null
       ? pick("soloCents")
-      : cents(auto.soloCents - prepaid);
+      : cents(auto.soloCents + (auto.prepaymentCents ?? 0) - (prepaid ?? 0));
   const values: LedgerValues = {
     name: pick("name") ?? "",
     guestCount: pick("guestCount"),

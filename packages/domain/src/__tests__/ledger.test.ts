@@ -83,6 +83,19 @@ describe("applyLedgerOverrides", () => {
     expect(corrected.soloCents).toBe(1);
   });
 
+  it("takes a typed deposit in place of Hosthub's, keeping the price whole", () => {
+    // Hosthub said the guest paid 100 of 900, so ΜΟΝΟΙ starts at 800.
+    const direct = auto({
+      airbnbCents: null,
+      soloCents: c(80_000),
+      prepaymentCents: c(10_000),
+      payoutCents: c(90_000),
+    });
+    expect(applyLedgerOverrides(direct, null, "gross").rentalCents).toEqual([null, 10_000, null, null]);
+    expect(applyLedgerOverrides(direct, { prepaymentCents: c(5000) }, "gross").soloCents).toBe(85_000);
+    expect(applyLedgerOverrides(direct, { prepaymentCents: null }, "gross").soloCents).toBe(90_000);
+  });
+
   it("blank text corrections show as empty strings", () => {
     const blank = null as unknown as string;
     const shown = applyLedgerOverrides(auto(), { passport: blank, roomLocation: blank, dateRange: blank }, "gross");
