@@ -145,6 +145,21 @@ function DayHeader({
   );
 }
 
+/** A thin line at the start of every day, carrying the header's day borders down through a row. */
+function DayLines({ dayWidth }: { dayWidth: number }) {
+  return (
+    <div
+      data-testid="day-lines"
+      className="pointer-events-none absolute inset-0"
+      style={{
+        backgroundImage: "linear-gradient(to right, var(--so-border) 1px, transparent 1px)",
+        backgroundSize: `${dayWidth}px 100%`,
+      }}
+      aria-hidden="true"
+    />
+  );
+}
+
 type RoomTrackProps = {
   room: CalendarRoom;
   span: Span;
@@ -212,6 +227,7 @@ const RoomTrack = memo(function RoomTrack({
         small={drop?.state === "free" && drop.small === true}
       >
         <div className="relative h-full" style={{ width: span.days * dayWidth }}>
+          <DayLines dayWidth={dayWidth} />
           {todayIndex >= 0 && todayIndex < span.days ? (
             <div
               className="bg-accent/10 absolute inset-y-0"
@@ -530,6 +546,7 @@ function PastUnplacedRow({
       </button>
       <div className="relative min-w-0 flex-1">
         <div className="relative h-full" style={{ width: span.days * dayWidth }}>
+          <DayLines dayWidth={dayWidth} />
           {(open ? shown : []).map((b) => (
             <DraggableBar
               stickyLeft={LABEL_WIDTH + 12}
