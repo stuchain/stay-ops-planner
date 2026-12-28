@@ -76,6 +76,9 @@ function weekdayOf(date: IsoDate): number {
 
 /** Narrowest day column that still fits "Κυρ" above the number, also with the largest letters. */
 const MIN_WEEKDAY_WIDTH = 40;
+/** Day lines: the border colour with a little of the muted text mixed in, so they read a bit stronger. */
+const DAY_LINE = "color-mix(in srgb, var(--so-border), var(--so-text-muted) 20%)";
+
 
 function DayHeader({
   span,
@@ -125,7 +128,7 @@ function DayHeader({
                 "border-border absolute top-8 flex h-11 flex-col items-center justify-center border-l text-xs leading-tight",
                 isToday ? "bg-accent font-bold text-on-accent" : (weekday === 0 || weekday === 6) && "bg-surface-muted",
               )}
-              style={{ left: i * dayWidth, width: dayWidth }}
+              style={{ left: i * dayWidth, width: dayWidth, borderLeftColor: DAY_LINE }}
               title={isOverbooked ? t("calendar.overbooked") : undefined}
             >
               {dayWidth >= MIN_WEEKDAY_WIDTH ? <span>{t("common.weekdayShort", { day: String(weekday) })}</span> : null}
@@ -152,7 +155,7 @@ function DayLines({ dayWidth }: { dayWidth: number }) {
       data-testid="day-lines"
       className="pointer-events-none absolute inset-0"
       style={{
-        backgroundImage: "linear-gradient(to right, var(--so-border) 1px, transparent 1px)",
+        backgroundImage: `linear-gradient(to right, ${DAY_LINE} 1px, transparent 1px)`,
         backgroundSize: `${dayWidth}px 100%`,
       }}
       aria-hidden="true"
