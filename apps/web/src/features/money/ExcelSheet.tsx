@@ -36,6 +36,8 @@ import {
   rowTone,
   sheetAmount,
   sheetLines,
+  CANCELLED_MONTH,
+  isCancelledRow,
   SHEET_COLUMNS,
   type SheetLine,
 } from "./sheetModel";
@@ -48,9 +50,7 @@ const XL = {
   stripe: "bg-[#92D050]",
   cancelled: "bg-[#3F3F3F] text-[#D0D0D0]",
   cancelledName: "bg-[#7F7F7F] text-white",
-  red: "text-[#E00000]",
-  orange: "text-[#C76A00]",
-  green: "text-[#00A050]",
+  cancelledBand: "bg-[#3F3F3F] text-white",
   /** Google Sheets' grey for row numbers and column letters. */
   head: "bg-[#F8F9FA] text-[#444746]",
   headPicked: "bg-[#D3E3FD] text-[#0B57D0] font-medium",
@@ -124,6 +124,7 @@ export function ExcelSheet({
   const mutations = useLedgerMutations();
   const basis = ledger.rules.incomeBasis;
   const lines = useMemo(() => sheetLines(ledger.rows), [ledger.rows]);
+  const cancelledCount = useMemo(() => ledger.rows.filter(isCancelledRow).length, [ledger.rows]);
   const cellLines = useMemo(() => lines.filter((l) => l.type !== "month"), [lines]);
   const [sel, setSel] = useState<Pos | null>(null);
   const [anchor, setAnchor] = useState<Pos | null>(null);
@@ -253,6 +254,8 @@ export function ExcelSheet({
   function startEdit(seed: string | null = null) {
     if (!sel || !selLine) return;
     // A new row starts with its name.
+    // The empty line under the cancelled bookings is only a gap: new rows go in a month.
+    if (selLine.type === "spare" && selLine.month === CANCELLED_MONTH) return;
     if (selLine.type === "spare" && sel.col !== 0) {
       setSel({ lineKey: sel.lineKey, col: 0 });
       showToast({ message: t("income.sheet.nameFirst") });
@@ -270,6 +273,7 @@ export function ExcelSheet({
     const column = SHEET_COLUMNS[col]!;
     if (line.type === "month") return;
     if (line.type === "spare") {
+      if (line.month === CANCELLED_MONTH) return;
       const label = text.trim();
       if (column.kind !== "name" || !label) return;
       mutations.add.mutate({ year: ledger.year, month: line.month, label, requestId: newRequestId() });
@@ -779,8 +783,12 @@ export function ExcelSheet({
                     </th>
                     <td className={stickyA} />
                     {SHEET_COLUMNS.map((c, i) => {
-                      const sub =
-                        c.field === "nights"
+                      const cancelled = line.month === CANCELLED_MONTH;
+                      const sub = cancelled
+                        ? c.field === "dateRange"
+                          ? t("income.sheet.cancelledCount", { count: cancelledCount })
+                          : ""
+                        : c.field === "nights"
                           ? t("income.sheet.band.nights")
                           : c.field === "airbnbCents"
                             ? t("income.sheet.band.airbnb")
@@ -794,17 +802,21 @@ export function ExcelSheet({
                           key={c.field}
                           className={cn(
                             cell,
-                            i <= 10 ? XL.band : "bg-white",
+                            i > 10 ? "bg-white" : cancelled ? XL.cancelledBand : XL.band,
                             i === 0 && stickyB,
                             i === 1
-                              ? "px-0 text-center text-[19px] font-bold"
-                              : "text-center text-[15px] text-[#222222]",
+                              ? cn("px-0 text-center font-bold", cancelled ? "text-[16px]" : "text-[19px]")
+                              : cn("text-center text-[15px]", !cancelled && "text-[#222222]"),
                             c.thick === "left" && thickLeft,
                             c.thick === "right" && thickRight,
                             i === 1 && "border-r-2",
                           )}
                         >
-                          {i === 1 ? t("common.month", { month: line.month }).toLocaleUpperCase("el") : sub}
+                          {i === 1
+                            ? cancelled
+                              ? t("income.sheet.cancelledBand")
+                              : t("common.month", { month: line.month }).toLocaleUpperCase("el")
+                            : sub}
                         </td>
                       );
                     })}
@@ -844,17 +856,9 @@ export function ExcelSheet({
                           ? i === 0
                             ? XL.cancelledName
                             : c.field === "prepaymentCents" || c.field === "payoutCents" || i >= 11
-                              ? cn("bg-white", i >= 11 && XL.green)
+                              ? "bg-white"
                               : XL.cancelled
                           : "bg-white";
-                    const ink =
-                      c.field === "payoutCents" && tone === "direct"
-                        ? XL.orange
-                        : c.field === "payoutCents" && tone === "platform"
-                          ? XL.red
-                          : c.field === "rentalIndex" && tone === "direct"
-                            ? XL.red
-                            : "";
                     return (
                       <td
                         key={c.field}
@@ -870,7 +874,6 @@ export function ExcelSheet({
                           cell,
                           "relative cursor-cell",
                           tint,
-                          ink,
                           i === 0 ? stickyB : alignFor(c.field),
                           c.thick === "left" && thickLeft,
                           (c.thick === "right" || i <= 2) && thickRight,
@@ -971,7 +974,7 @@ export function ExcelSheet({
               {taxCells.map((v, i) => (
                 <td key={i}>{sheetAmount(v)}</td>
               ))}
-              <td className={cn("font-bold", XL.red)}>{sheetAmount(ledger.tax.taxCents)}</td>
+              <td className="font-bold">{sheetAmount(ledger.tax.taxCents)}</td>
             </tr>
           </tfoot>
         </table>

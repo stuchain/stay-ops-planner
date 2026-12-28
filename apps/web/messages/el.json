@@ -375,6 +375,8 @@
         "booking": "BOOKING",
         "prepayment": "ΠΡΟΚΑΤΑΒ"
       },
+      "cancelledBand": "ΑΚΥΡΩΜΕΝΕΣ",
+      "cancelledCount": "{count, plural, one {# κράτηση} other {# κρατήσεις}}",
       "totals": "ΣΥΝΟΛΑ",
       "tax": "ΦΟΡΟΣ",
       "cellLabel": "{cell}, {column}",

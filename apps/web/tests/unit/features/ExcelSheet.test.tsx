@@ -12,6 +12,7 @@ import {
   rowTone,
   sheetAmount,
   sheetLines,
+  CANCELLED_MONTH,
   SHEET_COLUMNS,
 } from "@/features/money/sheetModel";
 import { cleanup, render, screen, waitFor, within } from "../intl";
@@ -185,6 +186,23 @@ describe("sheet model", () => {
     expect(lines[0]!.line).toBe(2); // row 1 is the header
   });
 
+  it("puts the year's cancelled bookings in their own section above January", () => {
+    const sharyn = row({ key: "b:sharyn", auto: { ...verena.auto, name: "SHARYN" }, kind: "cancelled_unpaid" });
+    const lines = sheetLines([verena, sharyn, elena]);
+    expect(lines.slice(0, 4).map((l) => [l.type, l.month])).toEqual([
+      ["month", CANCELLED_MONTH],
+      ["row", 10],
+      ["spare", CANCELLED_MONTH],
+      ["month", 1],
+    ]);
+    const october = lines.findIndex((l) => l.type === "month" && l.month === 10);
+    expect(lines.slice(october + 1, october + 3).map((l) => (l.type === "row" ? l.row.key : l.type))).toEqual([
+      verena.key,
+      elena.key,
+    ]);
+    expect(sheetLines([verena]).some((l) => l.month === CANCELLED_MONTH)).toBe(false);
+  });
+
   it("shows the guests after the name, and reads them back when typed", () => {
     expect(cellText(verena, column("B"), "gross")).toBe("VERENA MUNSTERMANN 2");
     expect(parseCell(column("B"), "VERENA MUNSTERMANN 3")).toEqual({
@@ -241,6 +259,18 @@ describe("ExcelSheet", () => {
     expect(within(grid).getByText("694,71")).toBeTruthy();
     expect(within(grid).getByRole("rowheader", { name: "ΦΟΡΟΣ" })).toBeTruthy();
     expect(within(grid).getByText("149,25")).toBeTruthy(); // total tax
+  });
+
+  it("shows cancelled bookings under ΑΚΥΡΩΜΕΝΕΣ, and its empty line takes no new row", async () => {
+    const sharyn = row({ key: "b:sharyn", auto: { ...verena.auto, name: "SHARYN" }, kind: "cancelled_unpaid" });
+    show([verena, sharyn]);
+    const grid = screen.getByRole("grid", { name: "Έσοδα 2026, σαν το Excel" });
+    expect(within(grid).getByText("ΑΚΥΡΩΜΕΝΕΣ")).toBeTruthy();
+    expect(within(grid).getByText("1 κράτηση")).toBeTruthy();
+    expect(within(grid).getByRole("gridcell", { name: /^B3, .*SHARYN/ })).toBeTruthy();
+    await userEvent.click(within(grid).getByRole("gridcell", { name: /^B4, / }));
+    await userEvent.keyboard("NEW GUEST{Enter}");
+    expect(calls.add).not.toHaveBeenCalled();
   });
 
   it("saves a typed amount as a correction of that cell", async () => {

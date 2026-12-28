@@ -50,14 +50,33 @@ export type SheetLine =
     }
   | { readonly type: "spare"; readonly key: string; readonly month: number; readonly line: number };
 
-/** Row 1 is the header; then each month: its purple band, its rows, and a few empty lines. */
+/** The band of the cancelled section is a month line with this month number. */
+export const CANCELLED_MONTH = 0;
+
+/** A cancelled booking, paid or not: it sits in the cancelled section, not in its month. */
+export function isCancelledRow(row: LedgerRowData): boolean {
+  return row.kind === "cancelled_paid" || row.kind === "cancelled_unpaid";
+}
+
+/**
+ * Row 1 is the header. Then the year's cancelled bookings under their own band (when there are any),
+ * then each month: its purple band, its rows, and a few empty lines.
+ */
 export function sheetLines(rows: readonly LedgerRowData[], spare = SPARE_LINES): SheetLine[] {
   const out: SheetLine[] = [];
   let line = 2;
+  const cancelled = rows.filter(isCancelledRow);
+  if (cancelled.length > 0) {
+    out.push({ type: "month", key: "cancelled", month: CANCELLED_MONTH, line: line++ });
+    for (const row of cancelled) out.push({ type: "row", key: row.key, month: row.month, line: line++, row });
+    out.push({ type: "spare", key: "spare-cancelled", month: CANCELLED_MONTH, line: line++ });
+  }
   for (let month = 1; month <= 12; month++) {
     out.push({ type: "month", key: `month-${month}`, month, line: line++ });
     for (const row of rows) {
-      if (row.month === month) out.push({ type: "row", key: row.key, month, line: line++, row });
+      if (row.month === month && !isCancelledRow(row)) {
+        out.push({ type: "row", key: row.key, month, line: line++, row });
+      }
     }
     for (let i = 0; i < spare; i++) out.push({ type: "spare", key: `spare-${month}-${i}`, month, line: line++ });
   }
@@ -164,10 +183,10 @@ export function patchFor(
 
 export type SheetTone = "direct" | "platform" | "cancelled" | "pending" | "manual";
 
-/** How the sheet colours a row: orange for direct, red payout for Airbnb/Booking, dark grey for cancelled. */
+/** What kind of row it is for the sheet: direct bookings get a yellow name, cancelled ones dark grey. */
 export function rowTone(row: LedgerRowData): SheetTone {
   if (row.manual) return "manual";
-  if (row.kind === "cancelled_paid" || row.kind === "cancelled_unpaid") return "cancelled";
+  if (isCancelledRow(row)) return "cancelled";
   if (row.kind === "pending") return "pending";
   return row.channel === "direct" ? "direct" : "platform";
 }
