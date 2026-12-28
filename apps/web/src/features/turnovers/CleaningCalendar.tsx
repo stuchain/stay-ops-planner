@@ -297,7 +297,7 @@ function RoomRow({
               key={`${stay.id}:${stay.checkin}`}
               data-testid="cleaning-stay"
               className={cn(
-                "border-border bg-surface-muted text-text absolute top-2 h-14 overflow-hidden rounded-sm border py-1.5 pl-2.5 text-sm leading-tight whitespace-nowrap",
+                "border-text-muted/40 bg-border text-text absolute top-2 h-14 overflow-hidden rounded-sm border py-1.5 pl-2.5 text-sm leading-tight whitespace-nowrap",
                 serviceDay ? "pr-11" : "pr-2.5",
                 start === 0 && "rounded-l-none",
                 stay.checkout <= data.today && "opacity-50",
