@@ -140,6 +140,8 @@ export type AddManualRowInput = {
   patch?: LedgerPatch | undefined;
   /** Made by the page for each save; the same save sent again returns the row it already added. */
   requestId?: string | undefined;
+  /** Inserted from the sheet: the row it goes under (a row key, or "month-start" for the top of the month). */
+  afterKey?: string | undefined;
   actorUserId: string;
 };
 
@@ -175,6 +177,7 @@ function addManualInTransaction(input: AddManualRowInput): Promise<UpdateLedgerR
         label: input.label.trim(),
         overrides: overrides as Prisma.InputJsonValue,
         requestId: input.requestId ?? null,
+        afterKey: input.afterKey ?? null,
         version: 1,
       },
     });

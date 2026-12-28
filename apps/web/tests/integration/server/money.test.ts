@@ -356,4 +356,63 @@ describe("money ledger", () => {
     expect(l.tax.calculations).toHaveLength(4);
     expect(l.tax.taxCents).toBe(2700);
   });
+
+  it("saves brackets typed into the sheet's tax cell, keeping how the tax is worked out", async () => {
+    const { saveTaxRules, saveSheetTaxBrackets, taxRulesForEditing, SHEET_NOTE } =
+      await import("@/server/useCases/taxRules");
+    await saveTaxRules({
+      year: YEAR,
+      brackets: [{ upToCents: null, rateBps: 1000 }],
+      scope: "total",
+      incomeBasis: "payout",
+      confirmed: true,
+      note: null,
+      actorUserId,
+    });
+    const rules = await saveSheetTaxBrackets({
+      year: YEAR,
+      brackets: [
+        { upToCents: 1_200_000, rateBps: 1500 },
+        { upToCents: null, rateBps: 2200 },
+      ],
+      actorUserId,
+    });
+    expect(rules).toMatchObject({ scope: "total", incomeBasis: "payout", confirmed: true });
+    expect(rules.brackets).toHaveLength(2);
+    expect((await taxRulesForEditing(YEAR)).note).toBe(SHEET_NOTE);
+  });
+
+  it("puts a row inserted from the sheet under the row it was inserted after", async () => {
+    const list = await listing(Channel.airbnb, 1);
+    const first = await booking("2030-07-01", { listingId: list.id });
+    const second = await booking("2030-07-10", { listingId: list.id });
+    const { addManualLedgerRow } = await edits();
+    const { MONTH_START } = await import("@/server/useCases/buildLedger");
+    const under = await addManualLedgerRow({
+      year: YEAR,
+      month: 7,
+      label: "Under first",
+      afterKey: first.id,
+      actorUserId,
+    });
+    const top = await addManualLedgerRow({ year: YEAR, month: 7, label: "Top", afterKey: MONTH_START, actorUserId });
+    const end = await addManualLedgerRow({ year: YEAR, month: 7, label: "End", actorUserId });
+    const gone = await addManualLedgerRow({ year: YEAR, month: 8, label: "Lost", afterKey: "missing", actorUserId });
+    const topAug = await addManualLedgerRow({
+      year: YEAR,
+      month: 9,
+      label: "Top Sep",
+      afterKey: MONTH_START,
+      actorUserId,
+    });
+    expect((await ledger()).rows.map((r) => r.key)).toEqual([
+      top.entryId,
+      first.id,
+      under.entryId,
+      second.id,
+      end.entryId,
+      gone.entryId,
+      topAug.entryId,
+    ]);
+  });
 });

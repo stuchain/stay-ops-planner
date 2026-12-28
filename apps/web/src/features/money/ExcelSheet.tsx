@@ -38,9 +38,11 @@ import {
   sheetLines,
   CANCELLED_MONTH,
   isCancelledRow,
+  MONTH_START,
   SHEET_COLUMNS,
   type SheetLine,
 } from "./sheetModel";
+import { AddedCell, MenuItem, MenuNameField, SheetMenu, TaxFormulaBar, useAddedColumns } from "./SheetExtras";
 import { SheetToolbar } from "./SheetToolbar";
 
 /** The sheet's own colours, from his spreadsheet. It stays white paper, like his Google Sheet. */
@@ -61,6 +63,23 @@ const SHEET_WIDTH = 46 + 6 + SHEET_COLUMNS.reduce((sum, c) => sum + c.width, 0) 
 
 /** The empty column after the apartments, where his sheet kept the grand total. */
 const LAST_LETTER = "R";
+/** Width of a column dad added. */
+const ADDED_WIDTH = 150;
+
+/** Letters after R for the added columns: S, T, … Z, AA, AB, … */
+function addedLetter(i: number): string {
+  let n = 18 + i; // R is the 18th letter, counted from 0
+  let out = "";
+  do {
+    out = String.fromCharCode(65 + (n % 26)) + out;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return out;
+}
+
+/** A cell of the totals rows under the sheet. Column = index in SHEET_COLUMNS, or SHEET_COLUMNS.length for the last one. */
+type FootRow = "total" | "solo" | "tax";
+type FootPos = { row: FootRow; col: number };
 
 const ZOOMS = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const ZOOM_KEY = "stayops.money.sheetZoom";
@@ -135,11 +154,21 @@ export function ExcelSheet({
   const [painter, setPainter] = useState<SheetCellFormat | null | undefined>(undefined);
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const [search, setSearch] = useState<string | null>(null);
+  const [foot, setFoot] = useState<FootPos | null>(null);
+  const [rowMenu, setRowMenu] = useState<{ lineKey: string; x: number; y: number } | null>(null);
+  const [colMenu, setColMenu] = useState<{
+    added: number | null;
+    x: number;
+    y: number;
+    mode: "menu" | "rename" | "delete";
+  } | null>(null);
   const [past, setPast] = useState<HistoryStep[]>([]);
   const [future, setFuture] = useState<HistoryStep[]>([]);
   const scroller = useRef<HTMLDivElement>(null);
   const table = useRef<HTMLTableElement>(null);
 
+  const added = useAddedColumns(ledger.year);
+  const addedColumns = added.data.columns;
   const formatsKey = trpc.money.sheetFormats.queryKey({ year: ledger.year });
   const formatsQuery = useQuery(trpc.money.sheetFormats.queryOptions({ year: ledger.year }));
   const formats: SheetFormats = (formatsQuery.data as SheetFormats | undefined) ?? {};
@@ -239,6 +268,7 @@ export function ExcelSheet({
     if (extend && sel) setAnchor((a) => a ?? sel);
     else setAnchor(null);
     setSel({ lineKey, col });
+    setFoot(null);
     setConfirmDelete(false);
     setNoteDraft(null);
     requestAnimationFrame(() => focusCell(lineKey, col));
@@ -517,14 +547,60 @@ export function ExcelSheet({
     }
   }
 
+  // The totals rows under the sheet, numbered on from the last line, as in his sheet.
+  const lastLine = lines[lines.length - 1]?.line ?? 1;
+  const footLine: Record<FootRow, number> = { total: lastLine + 1, solo: lastLine + 2, tax: lastLine + 3 };
+  const footLetter = (col: number) => (col === SHEET_COLUMNS.length ? LAST_LETTER : SHEET_COLUMNS[col]!.letter);
+  const rentalCols = [11, 12, 13, 14];
+  const sumDown = (col: number) => `=SUM(${footLetter(col)}2:${footLetter(col)}${lastLine})`;
+  const sumAcross = (row: FootRow) => `=SUM(${footLetter(11)}${footLine[row]}:${footLetter(14)}${footLine[row]})`;
+  const perApartment = ledger.tax.scope === "per_apartment";
+  /** What a totals cell is worked out from, or null for an empty one. Tax cells say which total they tax. */
+  function footCell(pos: FootPos): { formula: string; taxOf: string | null } | null {
+    const last = pos.col === SHEET_COLUMNS.length;
+    if (pos.row === "total") {
+      if (rentalCols.includes(pos.col)) return { formula: sumDown(pos.col), taxOf: null };
+      return last ? { formula: sumAcross("total"), taxOf: null } : null;
+    }
+    if (pos.row === "solo") {
+      const field = SHEET_COLUMNS[pos.col]?.field;
+      return field === "soloCents" || field === "payoutCents" ? { formula: sumDown(pos.col), taxOf: null } : null;
+    }
+    if (perApartment && rentalCols.includes(pos.col)) {
+      return { formula: "", taxOf: `${footLetter(pos.col)}${footLine.total}` };
+    }
+    if (last) {
+      return perApartment
+        ? { formula: sumAcross("tax"), taxOf: null }
+        : { formula: "", taxOf: `${LAST_LETTER}${footLine.total}` };
+    }
+    return null;
+  }
+  const footSel = foot ? footCell(foot) : null;
+
+  function pickFoot(pos: FootPos) {
+    if (!footCell(pos)) return;
+    setSel(null);
+    setAnchor(null);
+    setEditing(null);
+    setFoot(pos);
+  }
+
+  function commitBar(text: string) {
+    if (!sel || !selLine || text === barValue) return;
+    save(selLine, sel.col, text);
+  }
+
   // Formula bar: where we are, what the cell holds, and Hosthub's value when it was changed by hand.
-  const nameBox =
-    sel && selLine && selColumn
+  const nameBox = foot
+    ? `${footLetter(foot.col)}${footLine[foot.row]}`
+    : sel && selLine && selColumn
       ? range && (range.top !== range.bottom || range.left !== range.right)
         ? `${SHEET_COLUMNS[range.left]!.letter}${cellLines[range.top]!.line}:${SHEET_COLUMNS[range.right]!.letter}${cellLines[range.bottom]!.line}`
         : `${selColumn.letter}${selLine.line}`
       : "";
   const barValue = selLine?.type === "row" && selColumn ? editText(selLine.row, selColumn, basis) : "";
+
   const selRow = selLine?.type === "row" ? selLine.row : null;
   const changed = selRow && selColumn && !selRow.manual && selRow.overridden.includes(selColumn.field);
   const notes: string[] = [];
@@ -535,6 +611,43 @@ export function ExcelSheet({
     if (selRow.counts && selRow.shown.rentalCents.every((v) => v === null)) notes.push(t("income.ledger.noApartment"));
   }
   const pickedRows = new Set(range ? cellLines.slice(range.top, range.bottom + 1).map((l) => l.key) : []);
+
+  const menuLine = rowMenu ? (cellLines.find((l) => l.key === rowMenu.lineKey) ?? null) : null;
+  /** Rows can be inserted inside a month, not among the cancelled bookings. */
+  const canInsert =
+    menuLine !== null &&
+    menuLine.month !== CANCELLED_MONTH &&
+    !(menuLine.type === "row" && isCancelledRow(menuLine.row));
+
+  function insertRow(where: "above" | "below") {
+    if (!menuLine || !canInsert) return;
+    let afterKey: string | undefined;
+    if (menuLine.type === "row") {
+      if (where === "below") afterKey = menuLine.key;
+      else {
+        const i = cellLines.indexOf(menuLine);
+        const before = cellLines
+          .slice(0, i)
+          .reverse()
+          .find((l) => l.month === menuLine.month && (l.type !== "row" || !isCancelledRow(l.row)));
+        afterKey = before?.type === "row" ? before.key : MONTH_START;
+      }
+    }
+    mutations.add.mutate({
+      year: ledger.year,
+      month: menuLine.month,
+      label: t("income.sheet.rows.newName"),
+      requestId: newRequestId(),
+      ...(afterKey ? { afterKey } : {}),
+    });
+    setRowMenu(null);
+  }
+
+  const menuColumn = colMenu?.added != null ? addedColumns[colMenu.added] : undefined;
+  function addColumn(position: number) {
+    added.add.mutate({ year: ledger.year, label: t("income.sheet.columns.newName"), position });
+    setColMenu(null);
+  }
 
   const taxCells =
     ledger.tax.scope === "per_apartment" ? ledger.tax.calculations.map((c) => c.taxCents) : [null, null, null, null];
@@ -557,9 +670,46 @@ export function ExcelSheet({
           {nameBox}
         </output>
         <span aria-hidden="true" className="font-serif text-[#8A8A8A] italic after:content-['fx']" />
-        <output className="min-h-8 min-w-0 flex-[1_1_14rem] truncate border-l border-[#DADCE0] px-2 py-1 text-[15px]">
-          {barValue}
-        </output>
+        {foot && footSel?.taxOf ? (
+          <div className="flex min-w-0 basis-full">
+            <TaxFormulaBar ledger={ledger} totalRef={footSel.taxOf} />
+          </div>
+        ) : foot ? (
+          <>
+            <output
+              aria-label={t("income.sheet.formulaBar")}
+              className="min-h-8 min-w-0 flex-[1_1_14rem] truncate border-l border-[#DADCE0] px-2 py-1 text-[15px]"
+            >
+              {footSel?.formula}
+            </output>
+            <span className="text-sm text-[#5F6368]">{t("income.sheet.formula.auto")}</span>
+          </>
+        ) : (
+          <input
+            key={sel ? `${sel.lineKey}|${sel.col}|${barValue}` : "none"}
+            aria-label={t("income.sheet.formulaBar")}
+            defaultValue={barValue}
+            readOnly={!selLine}
+            spellCheck={false}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                commitBar(e.currentTarget.value);
+                e.currentTarget.dataset.done = "1";
+                if (sel) focusCell(sel.lineKey, sel.col);
+              }
+              if (e.key === "Escape") {
+                e.currentTarget.value = barValue;
+                e.currentTarget.dataset.done = "1";
+                if (sel) focusCell(sel.lineKey, sel.col);
+              }
+            }}
+            onFocus={(e) => delete e.currentTarget.dataset.done}
+            onBlur={(e) => {
+              if (!e.currentTarget.dataset.done) commitBar(e.currentTarget.value);
+            }}
+            className="min-h-8 min-w-0 flex-[1_1_14rem] border-0 border-l border-[#DADCE0] bg-transparent px-2 py-1 text-[15px] outline-none focus:bg-white focus:shadow-[inset_0_0_0_2px_#1A73E8]"
+          />
+        )}
         {changed && selRow && selColumn ? (
           <span className="flex items-center gap-2 rounded-md bg-[#FEF7E0] px-2 py-1 text-[#5F4200]">
             {t("income.sheet.fromHosthub", {
@@ -708,7 +858,7 @@ export function ExcelSheet({
             "w-[var(--sheet-width)] phone:w-[calc(var(--sheet-width)-80px)]",
             painter !== undefined && "[&_td]:cursor-copy",
           )}
-          style={{ zoom, ["--sheet-width" as string]: `${SHEET_WIDTH}px` }}
+          style={{ zoom, ["--sheet-width" as string]: `${SHEET_WIDTH + ADDED_WIDTH * addedColumns.length}px` }}
         >
           <colgroup>
             <col style={{ width: 46 }} />
@@ -722,6 +872,9 @@ export function ExcelSheet({
               />
             ))}
             <col style={{ width: 80 }} />
+            {addedColumns.map((c) => (
+              <col key={c.id} style={{ width: ADDED_WIDTH }} />
+            ))}
           </colgroup>
           <thead>
             <tr aria-hidden="true">
@@ -736,11 +889,35 @@ export function ExcelSheet({
                     "sticky top-0 z-[3] h-[22px]",
                     i === 0 && "left-[52px] z-[4]",
                   )}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setColMenu({ added: null, x: e.clientX, y: e.clientY, mode: "menu" });
+                  }}
                 >
                   {c.letter}
                 </th>
               ))}
-              <th className={cn(headCell, XL.head, "sticky top-0 z-[3] h-[22px]")}>{LAST_LETTER}</th>
+              <th
+                className={cn(headCell, XL.head, "sticky top-0 z-[3] h-[22px]")}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setColMenu({ added: null, x: e.clientX, y: e.clientY, mode: "menu" });
+                }}
+              >
+                {LAST_LETTER}
+              </th>
+              {addedColumns.map((c, i) => (
+                <th
+                  key={c.id}
+                  className={cn(headCell, XL.head, "sticky top-0 z-[3] h-[22px]")}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setColMenu({ added: i, x: e.clientX, y: e.clientY, mode: "menu" });
+                  }}
+                >
+                  {addedLetter(i)}
+                </th>
+              ))}
             </tr>
             <tr>
               <th className={cn(stickyRn, XL.head, "sticky top-[22px] z-[4] h-12 border-b-4 border-b-[#BDC1C6]")}>
@@ -771,6 +948,19 @@ export function ExcelSheet({
                 );
               })}
               <th className="sticky top-[22px] z-[3] border-b-4 border-b-[#BDC1C6] bg-white" />
+              {addedColumns.map((c, i) => (
+                <th
+                  key={c.id}
+                  scope="col"
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setColMenu({ added: i, x: e.clientX, y: e.clientY, mode: "menu" });
+                  }}
+                  className="sticky top-[22px] z-[3] h-12 border-t-2 border-r-2 border-b-4 border-l-2 border-t-ink border-r-ink border-b-[#BDC1C6] border-l-ink bg-white px-1.5 pb-1 text-left align-bottom text-[14px] leading-[1.1] font-bold whitespace-normal"
+                >
+                  {c.label}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -821,6 +1011,9 @@ export function ExcelSheet({
                       );
                     })}
                     <td className={cn(cell, "border-r-0")} />
+                    {addedColumns.map((c) => (
+                      <td key={c.id} className={cn(cell, "bg-white")} />
+                    ))}
                   </tr>
                 );
               }
@@ -837,6 +1030,10 @@ export function ExcelSheet({
                       setAnchor({ lineKey: line.key, col: 0 });
                       setNoteDraft(null);
                       requestAnimationFrame(() => focusCell(line.key, SHEET_COLUMNS.length - 1));
+                    }}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setRowMenu({ lineKey: line.key, x: e.clientX, y: e.clientY });
                     }}
                     className={cn(stickyRn, "cursor-pointer", pickedRows.has(line.key) ? XL.headPicked : XL.head)}
                   >
@@ -927,55 +1124,84 @@ export function ExcelSheet({
                     );
                   })}
                   <td className={cn(cell, "border-r-0 bg-white")} />
+                  {addedColumns.map((c, ci) => (
+                    <AddedCell
+                      key={c.id}
+                      value={added.data.cells[c.id]?.[line.key] ?? ""}
+                      label={t("income.sheet.columns.cell", {
+                        cell: `${addedLetter(ci)}${line.line}`,
+                        column: c.label,
+                      })}
+                      className={cn(cell, "relative bg-white")}
+                      onSave={(value) => added.setCell.mutate({ columnId: c.id, rowKey: line.key, value })}
+                    />
+                  ))}
                 </tr>
               );
             })}
           </tbody>
           <tfoot className="[&_td]:h-[26px] [&_td]:px-1 [&_td]:text-center [&_td]:whitespace-nowrap">
-            <tr className="[&>*]:border-t-2 [&>*]:border-t-ink">
-              <th scope="row" className={cn(stickyRn, XL.head)} />
-              <td className={stickyA} />
-              <th scope="row" className={cn(stickyB, "bg-white px-1.5 text-[14px] font-normal text-[#444444]")}>
-                {t("income.sheet.totals")}
-              </th>
-              {Array.from({ length: 10 }, (_, i) => (
-                <td key={i} />
-              ))}
-              {ledger.totals.byRentalCents.map((v, i) => (
-                <td key={i} className="font-bold">
-                  {sheetAmount(v)}
-                </td>
-              ))}
-              <td className="font-bold">{sheetAmount(ledger.totals.totalCents)}</td>
-            </tr>
-            <tr>
-              <th scope="row" className={cn(stickyRn, XL.head)} />
-              <td className={stickyA} />
-              <td className={cn(stickyB, "bg-white")} />
-              {Array.from({ length: 6 }, (_, i) => (
-                <td key={i} />
-              ))}
-              <td>{sheetAmount(ledger.totals.soloCents)}</td>
-              <td />
-              <td>{sheetAmount(ledger.totals.payoutCents)}</td>
-              {Array.from({ length: 6 }, (_, i) => (
-                <td key={i} />
-              ))}
-            </tr>
-            <tr>
-              <th scope="row" className={cn(stickyRn, XL.head)} />
-              <td className={stickyA} />
-              <th scope="row" className={cn(stickyB, "bg-white px-1.5 text-[14px] font-normal text-[#444444]")}>
-                {t("income.sheet.tax")}
-              </th>
-              {Array.from({ length: 10 }, (_, i) => (
-                <td key={i} />
-              ))}
-              {taxCells.map((v, i) => (
-                <td key={i}>{sheetAmount(v)}</td>
-              ))}
-              <td className="font-bold">{sheetAmount(ledger.tax.taxCents)}</td>
-            </tr>
+            {(["total", "solo", "tax"] as const).map((row) => {
+              const values: (number | null)[] = SHEET_COLUMNS.map((c, i) => {
+                if (row === "total") return i >= 11 ? (ledger.totals.byRentalCents[i - 11] ?? null) : null;
+                if (row === "solo") {
+                  if (c.field === "soloCents") return ledger.totals.soloCents;
+                  if (c.field === "payoutCents") return ledger.totals.payoutCents;
+                  return null;
+                }
+                return i >= 11 ? (taxCells[i - 11] ?? null) : null;
+              });
+              values.push(row === "total" ? ledger.totals.totalCents : row === "tax" ? ledger.tax.taxCents : null);
+              return (
+                <tr key={row} className={cn(row === "total" && "[&>*]:border-t-2 [&>*]:border-t-ink")}>
+                  <th scope="row" className={cn(stickyRn, XL.head, "font-normal")}>
+                    {footLine[row]}
+                  </th>
+                  <td className={stickyA} />
+                  <th scope="row" className={cn(stickyB, "bg-white px-1.5 text-[14px] font-normal text-[#444444]")}>
+                    {row === "total" ? t("income.sheet.totals") : row === "tax" ? t("income.sheet.tax") : ""}
+                  </th>
+                  {values.slice(1).map((v, j) => {
+                    const col = j + 1;
+                    const pos = { row, col };
+                    const has = footCell(pos) !== null;
+                    const picked = foot?.row === row && foot.col === col;
+                    return (
+                      <td
+                        key={col}
+                        data-foot={`${row}-${col}`}
+                        role={has ? "gridcell" : undefined}
+                        tabIndex={has ? (picked ? 0 : -1) : undefined}
+                        aria-selected={has ? picked : undefined}
+                        aria-label={
+                          has
+                            ? `${footLetter(col)}${footLine[row]}${v !== null ? `: ${sheetAmount(v)}` : ""}`
+                            : undefined
+                        }
+                        onClick={has ? () => pickFoot(pos) : undefined}
+                        onKeyDown={
+                          has
+                            ? (e) => {
+                                if (e.key === "Enter") pickFoot(pos);
+                              }
+                            : undefined
+                        }
+                        className={cn(
+                          has && "cursor-cell",
+                          (row === "total" || col === SHEET_COLUMNS.length) && "font-bold",
+                          picked && "outline-2 -outline-offset-2 outline-[#1A73E8] outline-solid",
+                        )}
+                      >
+                        {sheetAmount(v)}
+                      </td>
+                    );
+                  })}
+                  {addedColumns.map((c) => (
+                    <td key={c.id} />
+                  ))}
+                </tr>
+              );
+            })}
           </tfoot>
         </table>
       </div>
@@ -1017,6 +1243,83 @@ export function ExcelSheet({
           />
         </div>
       </div>
+      {rowMenu && menuLine ? (
+        <SheetMenu
+          label={t("income.sheet.rows.menu", { row: menuLine.line })}
+          at={rowMenu}
+          onClose={() => setRowMenu(null)}
+        >
+          <MenuItem onClick={() => insertRow("above")} disabled={!canInsert}>
+            {t("income.sheet.rows.insertAbove")}
+          </MenuItem>
+          <MenuItem onClick={() => insertRow("below")} disabled={!canInsert}>
+            {t("income.sheet.rows.insertBelow")}
+          </MenuItem>
+          <hr className="my-1 border-[#E0E0E0]" />
+          <MenuItem
+            disabled={menuLine.type !== "row" || !menuLine.row.manual}
+            title={menuLine.type === "row" && !menuLine.row.manual ? t("income.sheet.rows.bookingNoDelete") : undefined}
+            onClick={() => {
+              select(menuLine.key, 0);
+              setConfirmDelete(true);
+              setRowMenu(null);
+            }}
+          >
+            {t("income.sheet.rows.delete")}
+          </MenuItem>
+        </SheetMenu>
+      ) : null}
+
+      {colMenu ? (
+        <SheetMenu
+          label={t("income.sheet.columns.menu", {
+            col: colMenu.added === null ? "" : addedLetter(colMenu.added),
+          })}
+          at={colMenu}
+          onClose={() => setColMenu(null)}
+        >
+          {colMenu.added === null || !menuColumn ? (
+            <MenuItem onClick={() => addColumn(addedColumns.length)}>{t("income.sheet.columns.addEnd")}</MenuItem>
+          ) : colMenu.mode === "rename" ? (
+            <MenuNameField
+              label={t("income.sheet.columns.nameLabel")}
+              initial={menuColumn.label}
+              saveLabel={t("income.sheet.columns.save")}
+              onSave={(label) => {
+                added.rename.mutate({ id: menuColumn.id, label });
+                setColMenu(null);
+              }}
+            />
+          ) : colMenu.mode === "delete" ? (
+            <>
+              <p className="max-w-72 px-4 py-1">
+                {t("income.sheet.columns.deleteConfirm", { name: menuColumn.label })}
+              </p>
+              <MenuItem
+                onClick={() => {
+                  added.remove.mutate({ id: menuColumn.id });
+                  setColMenu(null);
+                }}
+              >
+                {t("income.sheet.columns.deleteYes")}
+              </MenuItem>
+            </>
+          ) : (
+            <>
+              <MenuItem onClick={() => addColumn(colMenu.added!)}>{t("income.sheet.columns.insertLeft")}</MenuItem>
+              <MenuItem onClick={() => addColumn(colMenu.added! + 1)}>{t("income.sheet.columns.insertRight")}</MenuItem>
+              <hr className="my-1 border-[#E0E0E0]" />
+              <MenuItem onClick={() => setColMenu({ ...colMenu, mode: "rename" })}>
+                {t("income.sheet.columns.rename")}
+              </MenuItem>
+              <MenuItem onClick={() => setColMenu({ ...colMenu, mode: "delete" })}>
+                {t("income.sheet.columns.delete")}
+              </MenuItem>
+            </>
+          )}
+        </SheetMenu>
+      ) : null}
+
       <p className="border-t border-[#DADCE0] bg-white px-3 py-2 text-sm text-[#5F6368] print:hidden">
         {t("income.sheet.hint")}
       </p>

@@ -246,6 +246,35 @@ export function bookingRow(b: LedgerBooking, basis: IncomeBasis): LedgerRowView 
 
 type ManualEntry = { id: string; month: number | null; label: string | null; overrides: unknown; version: number };
 
+/** Where a row inserted from the sheet goes: under this row of its month, or at the top. */
+export const MONTH_START = "month-start";
+
+/**
+ * Rows inserted from the sheet's row menu go right under the row they were inserted after
+ * (in their month), instead of at the end of the month. Oldest insert first, so a later
+ * insert under the same row lands above the earlier one, as in Sheets.
+ */
+export function placeInsertedRows<T extends { key: string; month: number }>(
+  rows: readonly T[],
+  afterKeys: ReadonlyMap<string, string>,
+): T[] {
+  const out = rows.filter((r) => !afterKeys.has(r.key));
+  for (const row of rows) {
+    const after = afterKeys.get(row.key);
+    if (after === undefined) continue;
+    const anchor = after === MONTH_START ? -1 : out.findIndex((r) => r.key === after && r.month === row.month);
+    let at: number;
+    if (anchor >= 0) at = anchor + 1;
+    else {
+      const first = out.findIndex((r) => r.month >= row.month);
+      const end = out.findIndex((r) => r.month > row.month);
+      at = after === MONTH_START ? (first < 0 ? out.length : first) : end < 0 ? out.length : end;
+    }
+    out.splice(at, 0, row);
+  }
+  return out;
+}
+
 export function emptyLedgerValues(name = ""): LedgerValues {
   return {
     name,
@@ -320,6 +349,8 @@ export async function buildLedger(year: number, db: Db = prisma, now: Date = new
       (a.checkin ?? "").localeCompare(b.checkin ?? "") ||
       a.key.localeCompare(b.key),
   );
-  const totals = ledgerTotals(rows, basis);
-  return { year, years, rules, apartments, rows, totals, tax: ledgerTax(totals, rules) };
+  const afterKeys = new Map(manuals.flatMap((m) => (m.afterKey ? [[m.id, m.afterKey] as const] : [])));
+  const placed = placeInsertedRows(rows, afterKeys);
+  const totals = ledgerTotals(placed, basis);
+  return { year, years, rules, apartments, rows: placed, totals, tax: ledgerTax(totals, rules) };
 }

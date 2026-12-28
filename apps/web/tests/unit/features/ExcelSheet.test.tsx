@@ -23,8 +23,16 @@ const calls = vi.hoisted(() => ({
   rename: vi.fn(),
   remove: vi.fn(),
   formats: vi.fn(),
+  taxBrackets: vi.fn(),
+  addColumn: vi.fn(),
+  renameColumn: vi.fn(),
+  removeColumn: vi.fn(),
+  setCell: vi.fn(),
 }));
-const saved = vi.hoisted(() => ({ formats: {} as Record<string, unknown> }));
+const saved = vi.hoisted(() => ({
+  formats: {} as Record<string, unknown>,
+  columns: { columns: [], cells: {} } as { columns: unknown[]; cells: Record<string, Record<string, string>> },
+}));
 
 vi.mock("@/api/client", () => {
   const mutation = (fn: (input: unknown) => unknown) => ({
@@ -45,6 +53,18 @@ vi.mock("@/api/client", () => {
         }),
       },
       setSheetFormats: mutation((i) => calls.formats(i)),
+      sheetColumns: {
+        queryKey: (input: unknown) => ["money", "sheetColumns", input],
+        queryOptions: (input: unknown) => ({
+          queryKey: ["money", "sheetColumns", input],
+          queryFn: async () => saved.columns,
+        }),
+      },
+      addSheetColumn: mutation((i) => calls.addColumn(i)),
+      renameSheetColumn: mutation((i) => calls.renameColumn(i)),
+      deleteSheetColumn: mutation((i) => calls.removeColumn(i)),
+      setSheetCell: mutation((i) => calls.setCell(i)),
+      setSheetTaxBrackets: mutation((i) => calls.taxBrackets(i)),
     },
   };
   return { useTRPC: () => trpc };
@@ -56,6 +76,7 @@ afterEach(cleanup);
 beforeEach(() => {
   Object.values(calls).forEach((f) => f.mockReset().mockResolvedValue({}));
   saved.formats = {};
+  saved.columns = { columns: [], cells: {} };
 });
 
 const c = (euros: number) => cents(Math.round(euros * 100));
@@ -271,6 +292,108 @@ describe("ExcelSheet", () => {
     await userEvent.click(within(grid).getByRole("gridcell", { name: /^B4, / }));
     await userEvent.keyboard("NEW GUEST{Enter}");
     expect(calls.add).not.toHaveBeenCalled();
+  });
+
+  it("shows the tax cell's brackets as a formula, and saves changed rates for the whole app", async () => {
+    show([verena, elena]);
+    const grid = screen.getByRole("grid", { name: "Έσοδα 2026, σαν το Excel" });
+    await userEvent.click(within(grid).getByRole("gridcell", { name: /^N42/ }));
+    expect(screen.getByLabelText("Κελί").textContent).toBe("N42");
+    const bar = screen.getByRole("textbox", { name: "Γραμμή τύπων" }) as HTMLInputElement;
+    expect(bar.value).toBe(
+      "=MIN(N40;12000)*0,15+MIN(MAX(N40-12000;0);12000)*0,25+MIN(MAX(N40-24000;0);11000)*0,35+MAX(N40-35000;0)*0,45",
+    );
+    await userEvent.clear(bar);
+    await userEvent.type(bar, "=MIN(N40;12000)*0,15+MAX(N40-12000;0)*0,3{Enter}");
+    await waitFor(() =>
+      expect(calls.taxBrackets).toHaveBeenCalledWith({
+        year: 2026,
+        brackets: [
+          { upToCents: 1_200_000, rateBps: 1500 },
+          { upToCents: null, rateBps: 3000 },
+        ],
+      }),
+    );
+  });
+
+  it("refuses a tax formula that isn't brackets", async () => {
+    show([verena, elena]);
+    await userEvent.click(screen.getByRole("gridcell", { name: /^N42/ }));
+    const bar = screen.getByRole("textbox", { name: "Γραμμή τύπων" });
+    await userEvent.clear(bar);
+    await userEvent.type(bar, "=N40*2{Enter}");
+    expect(screen.getByRole("alert").textContent).toMatch(/δεν είναι κλιμάκια φόρου/);
+    expect(calls.taxBrackets).not.toHaveBeenCalled();
+  });
+
+  it("changes a rate from the brackets table too", async () => {
+    show([verena, elena]);
+    await userEvent.click(screen.getByRole("gridcell", { name: /^N42/ }));
+    const rate = screen.getByRole("textbox", { name: "Ποσοστό, 12.000 – 24.000 €" });
+    await userEvent.clear(rate);
+    await userEvent.type(rate, "22{Enter}");
+    await waitFor(() => expect(calls.taxBrackets).toHaveBeenCalled());
+    expect((calls.taxBrackets.mock.calls[0]![0] as { brackets: { rateBps: number }[] }).brackets[1]!.rateBps).toBe(
+      2200,
+    );
+  });
+
+  it("shows a total's formula but keeps it automatic", async () => {
+    show([verena, elena]);
+    await userEvent.click(screen.getByRole("gridcell", { name: /^N40/ }));
+    expect(screen.getByLabelText("Γραμμή τύπων").textContent).toBe("=SUM(N2:N39)");
+    expect(screen.getByText(/Αυτόματο: μετράει πάντα όλες τις κρατήσεις/)).toBeTruthy();
+  });
+
+  it("saves a cell typed into the fx bar", async () => {
+    show([verena, elena]);
+    await userEvent.click(screen.getByRole("gridcell", { name: /^L\d+, ΚΑΘΑΡΟ: 694,71/ }));
+    const bar = screen.getByRole("textbox", { name: "Γραμμή τύπων" });
+    await userEvent.clear(bar);
+    await userEvent.type(bar, "700{Enter}");
+    await waitFor(() => expect(calls.update).toHaveBeenCalled());
+    expect(calls.update.mock.calls[0]![0]).toMatchObject({ patch: { payoutCents: 70_000 } });
+  });
+
+  it("inserts a row under the one right-clicked", async () => {
+    show([verena, elena]);
+    const grid = screen.getByRole("grid", { name: "Έσοδα 2026, σαν το Excel" });
+    const name = within(grid).getByRole("gridcell", { name: /VERENA/ });
+    const rowNumber = name.closest("tr")!.querySelector("th")!;
+    await userEvent.pointer({ keys: "[MouseRight]", target: rowNumber });
+    await userEvent.click(screen.getByRole("menuitem", { name: "Εισαγωγή 1 γραμμής από κάτω" }));
+    await waitFor(() =>
+      expect(calls.add).toHaveBeenCalledWith(
+        expect.objectContaining({ year: 2026, month: 10, label: "ΝΕΑ ΓΡΑΜΜΗ", afterKey: verena.key }),
+      ),
+    );
+    await userEvent.pointer({ keys: "[MouseRight]", target: rowNumber });
+    expect((screen.getByRole("menuitem", { name: "Διαγραφή γραμμής" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("adds a column, writes in it, and renames it", async () => {
+    saved.columns = {
+      columns: [{ id: "c1", label: "ΣΗΜΕΙΩΣΕΙΣ", position: 0 }],
+      cells: { c1: { [verena.key]: "μετρητά" } },
+    };
+    show([verena, elena]);
+    const cell = await screen.findByRole("gridcell", { name: /^S\d+, ΣΗΜΕΙΩΣΕΙΣ: μετρητά/ });
+    await userEvent.click(cell);
+    const input = within(cell).getByRole("textbox");
+    await userEvent.clear(input);
+    await userEvent.type(input, "κάρτα{Enter}");
+    await waitFor(() =>
+      expect(calls.setCell).toHaveBeenCalledWith({ columnId: "c1", rowKey: verena.key, value: "κάρτα" }),
+    );
+    await userEvent.pointer({ keys: "[MouseRight]", target: screen.getByRole("columnheader", { name: "ΣΗΜΕΙΩΣΕΙΣ" }) });
+    await userEvent.click(screen.getByRole("menuitem", { name: "Εισαγωγή 1 στήλης δεξιά" }));
+    await waitFor(() => expect(calls.addColumn).toHaveBeenCalledWith({ year: 2026, label: "ΝΕΑ ΣΤΗΛΗ", position: 1 }));
+    await userEvent.pointer({ keys: "[MouseRight]", target: screen.getByRole("columnheader", { name: "ΣΗΜΕΙΩΣΕΙΣ" }) });
+    await userEvent.click(screen.getByRole("menuitem", { name: "Μετονομασία στήλης" }));
+    const nameField = screen.getByRole("textbox", { name: "Όνομα στήλης" });
+    await userEvent.clear(nameField);
+    await userEvent.type(nameField, "ΠΛΗΡΩΜΗ{Enter}");
+    await waitFor(() => expect(calls.renameColumn).toHaveBeenCalledWith({ id: "c1", label: "ΠΛΗΡΩΜΗ" }));
   });
 
   it("saves a typed amount as a correction of that cell", async () => {

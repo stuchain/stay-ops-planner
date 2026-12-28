@@ -50,6 +50,9 @@ export type SheetLine =
     }
   | { readonly type: "spare"; readonly key: string; readonly month: number; readonly line: number };
 
+/** A row inserted at the top of its month (the server reads the same word). */
+export const MONTH_START = "month-start";
+
 /** The band of the cancelled section is a month line with this month number. */
 export const CANCELLED_MONTH = 0;
 

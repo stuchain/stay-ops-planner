@@ -40,6 +40,30 @@ export async function saveTaxRules(input: SaveTaxRulesInput): Promise<TaxRules> 
   });
 }
 
+/**
+ * New brackets typed into the sheet's tax cell. Only the rates and limits change; how the tax is
+ * worked out (per apartment or on the total, on gross or payout) stays as it was.
+ */
+export async function saveSheetTaxBrackets(input: {
+  year: number;
+  brackets: readonly TaxBracket[];
+  actorUserId: string;
+}): Promise<TaxRules> {
+  const current = await loadTaxRules(prisma, input.year);
+  return saveTaxRules({
+    year: input.year,
+    brackets: input.brackets,
+    scope: current.scope,
+    incomeBasis: current.incomeBasis,
+    confirmed: current.confirmed,
+    note: SHEET_NOTE,
+    actorUserId: input.actorUserId,
+  });
+}
+
+/** Marks brackets that were last changed from the sheet. */
+export const SHEET_NOTE = "Changed from the sheet's tax cell";
+
 export type TaxRulesForEditing = {
   rules: TaxRules;
   note: string | null;

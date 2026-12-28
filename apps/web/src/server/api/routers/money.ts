@@ -8,7 +8,14 @@ import {
   setSheetFormats,
   sheetFormats,
 } from "@/server/useCases/sheetFormats";
-import { saveTaxRules, taxRulesForEditing } from "@/server/useCases/taxRules";
+import {
+  addSheetColumn,
+  deleteSheetColumn,
+  renameSheetColumn,
+  setSheetCell,
+  sheetColumns,
+} from "@/server/useCases/sheetColumns";
+import { saveSheetTaxBrackets, saveTaxRules, taxRulesForEditing } from "@/server/useCases/taxRules";
 import {
   addManualLedgerRow,
   deleteManualLedgerRow,
@@ -22,6 +29,7 @@ const year = z.number().int().min(2000).max(2100);
 const month = z.number().int().min(1).max(12);
 const version = z.number().int().nonnegative();
 const label = z.string().trim().min(1).max(120);
+const columnLabel = z.string().trim().min(1).max(60);
 
 export const moneyRouter = createTRPCRouter({
   /** The year's ledger, totals and tax estimate. */
@@ -52,6 +60,7 @@ export const moneyRouter = createTRPCRouter({
         label,
         patch: LedgerPatchSchema.optional(),
         requestId: z.string().min(8).max(64).optional(),
+        afterKey: z.string().min(1).max(200).optional(),
       }),
     )
     .mutation(({ ctx, input }) => addManualLedgerRow({ ...input, actorUserId: ctx.user.userId })),
@@ -78,6 +87,36 @@ export const moneyRouter = createTRPCRouter({
   setSheetFormats: operatorProcedure
     .input(z.object({ year, changes: z.array(SheetFormatChangeSchema).min(1).max(MAX_FORMAT_CHANGES) }))
     .mutation(({ input }) => setSheetFormats(input.year, input.changes)),
+
+  /** New tax rates and limits typed into the sheet's tax cell; the whole app uses them. */
+  setSheetTaxBrackets: operatorProcedure
+    .input(z.object({ year, brackets: TaxBracketsSchema }))
+    .mutation(({ ctx, input }) => saveSheetTaxBrackets({ ...input, actorUserId: ctx.user.userId })),
+
+  /** Columns dad added to the right of the sheet, and what is written in them. */
+  sheetColumns: operatorProcedure.input(z.object({ year })).query(({ input }) => sheetColumns(input.year)),
+
+  addSheetColumn: operatorProcedure
+    .input(z.object({ year, label: columnLabel, position: z.number().int().min(0).max(100) }))
+    .mutation(({ input }) => addSheetColumn(input.year, input.label, input.position)),
+
+  renameSheetColumn: operatorProcedure
+    .input(z.object({ id: z.string().min(1).max(200), label: columnLabel }))
+    .mutation(({ input }) => renameSheetColumn(input.id, input.label)),
+
+  deleteSheetColumn: operatorProcedure
+    .input(z.object({ id: z.string().min(1).max(200) }))
+    .mutation(({ input }) => deleteSheetColumn(input.id)),
+
+  setSheetCell: operatorProcedure
+    .input(
+      z.object({
+        columnId: z.string().min(1).max(200),
+        rowKey: z.string().min(1).max(200),
+        value: z.string().max(500),
+      }),
+    )
+    .mutation(({ input }) => setSheetCell(input.columnId, input.rowKey, input.value)),
 
   /** A year's tax brackets for the Dev mode editor (admins only). */
   taxRules: adminProcedure.input(z.object({ year })).query(({ input }) => taxRulesForEditing(input.year)),

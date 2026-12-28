@@ -4,6 +4,7 @@ export * from "./recommender.js";
 export * from "./planner.js";
 export * from "./money.js";
 export * from "./tax.js";
+export * from "./taxFormula.js";
 export * from "./income.js";
 export * from "./ledger.js";
 export * from "./occupancy.js";

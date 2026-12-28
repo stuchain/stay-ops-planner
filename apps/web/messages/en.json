@@ -356,7 +356,7 @@
       "viewNormal": "Normal",
       "viewExcel": "Like Excel",
       "tableLabel": "Income {year}, like Excel",
-      "hint": "Double-click a cell, or just type, to change it. Hold Shift or click a row number to pick several cells at once, for colours and lines. For a new row, type the name in an empty line of the month.",
+      "hint": "Double-click a cell, or just type, to change it. Hold Shift or click a row number to pick several cells at once, for colours and lines. For a new row, type the name in an empty line of the month. Right-click a row number or a column letter for new rows and columns. Click a tax cell to change the tax brackets.",
       "col": {
         "name": "NAME AND GUESTS",
         "passport": "PASSPORT",
@@ -449,6 +449,50 @@
         "closeSearch": "Close search",
         "notFound": "Not found",
         "pickCell": "Pick a cell with a booking first"
+      },
+      "formulaBar": "Formula bar",
+      "formula": {
+        "auto": "Automatic: always adds up every booking and your own rows.",
+        "saved": "Saved: new tax brackets for {year}. They apply across the app.",
+        "undo": "Undo",
+        "error": {
+          "notBrackets": "This formula isn't tax brackets. Change only the rates (0,15 0,25 …) and the limits (12000 24000 …). Press Esc to go back.",
+          "limits": "The limits don't fit: each bracket starts where the one before ends, and limits rise. Press Esc to go back.",
+          "rate": "A rate is over 100%. Write e.g. 0,25 for 25%."
+        }
+      },
+      "brackets": {
+        "title": "Tax brackets {year}",
+        "perApartment": "per apartment",
+        "total": "on the total",
+        "hint": "Whatever you change here or in the formula above applies across the app for {year}.",
+        "upTo": "up to {to} €",
+        "between": "{from} – {to} €",
+        "above": "over {from} €",
+        "rateLabel": "Rate, {range}",
+        "limitLabel": "Limit, {range}"
+      },
+      "rows": {
+        "menu": "Row {row} options",
+        "insertAbove": "Insert 1 row above",
+        "insertBelow": "Insert 1 row below",
+        "delete": "Delete row",
+        "bookingNoDelete": "Bookings come from Hosthub and can't be deleted here.",
+        "newName": "NEW ROW"
+      },
+      "columns": {
+        "menu": "Column {col} options",
+        "insertLeft": "Insert 1 column left",
+        "insertRight": "Insert 1 column right",
+        "addEnd": "New column (goes at the end, after R)",
+        "rename": "Rename column",
+        "delete": "Delete column",
+        "deleteConfirm": "Delete the column “{name}” and what's in it?",
+        "deleteYes": "Yes, delete",
+        "newName": "NEW COLUMN",
+        "nameLabel": "Column name",
+        "save": "Save",
+        "cell": "{cell}, {column}"
       }
     }
   },

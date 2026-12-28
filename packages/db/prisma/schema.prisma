@@ -234,6 +234,8 @@ model LedgerEntry {
   legacyEntryId   String?  @unique @map("legacy_entry_id")
   /// Manual rows only: the id of the save that added the row, so a repeated save finds it.
   requestId       String?  @unique @map("request_id")
+  /// Manual rows only: the sheet row it was inserted after (a booking or manual row key, or "month-start").
+  afterKey        String?  @map("after_key")
   version         Int      @default(0)
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
@@ -256,6 +258,33 @@ model SheetCellFormat {
 
   @@unique([year, rowKey, field])
   @@map("sheet_cell_formats")
+}
+
+/// A column dad added to the right of the sheet (notes and the like). Its cells never count as money.
+model SheetColumn {
+  id        String      @id @default(cuid())
+  year      Int
+  label     String
+  position  Int
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+  cells     SheetCell[]
+
+  @@index([year])
+  @@map("sheet_columns")
+}
+
+/// What is written in an added column, one cell per sheet row.
+model SheetCell {
+  id        String      @id @default(cuid())
+  columnId  String      @map("column_id")
+  rowKey    String      @map("row_key")
+  value     String
+  updatedAt DateTime    @updatedAt @map("updated_at")
+  column    SheetColumn @relation(fields: [columnId], references: [id], onDelete: Cascade)
+
+  @@unique([columnId, rowKey])
+  @@map("sheet_cells")
 }
 
 /// Rental income tax brackets per year, edited in Dev mode (Money). Brackets: `[{ upToCents, rateBps }]`.
