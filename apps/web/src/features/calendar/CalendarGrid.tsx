@@ -6,15 +6,12 @@ import { useLocale, useTranslations } from "next-intl";
 import { memo, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { addDays, shortGaps, type GapNights, type IsoDate } from "@stay-ops/domain";
 import type { CalendarBlock, CalendarBooking, CalendarRoom } from "@/api/types";
-import { ApartmentRow, ROW_LABEL_WIDTH } from "@/ui/ApartmentRow";
+import { ApartmentRow, useRowLabelWidth } from "@/ui/ApartmentRow";
 import { cn } from "@/ui/cn";
 import { formatDay, type UiLocale } from "@/ui/format";
 import { barName } from "./barName";
 import { DraggableBar, type BarPiece } from "./DraggableBar";
 import { dateAt, dayIndex, monthsBetween, type DrawnDaysStore, type Span } from "./timeline";
-
-/** Width of the sticky apartment column (ApartmentRow's label cell). */
-export const LABEL_WIDTH = ROW_LABEL_WIDTH;
 
 /** `small`: free, but the booking has more people than the apartment holds. */
 export type DropState = { state: "free" | "busy"; guest?: string; small?: boolean } | null;
@@ -79,7 +76,6 @@ const MIN_WEEKDAY_WIDTH = 40;
 /** Day lines: the border colour with a little of the muted text mixed in, so they read a bit stronger. */
 const DAY_LINE = "color-mix(in srgb, var(--so-border), var(--so-text-muted) 20%)";
 
-
 function DayHeader({
   span,
   dayWidth,
@@ -88,6 +84,7 @@ function DayHeader({
   drawn,
 }: Pick<CalendarGridProps, "span" | "dayWidth" | "today" | "overbooked"> & { drawn: DrawnDaysStore }) {
   const t = useTranslations();
+  const LABEL_WIDTH = useRowLabelWidth();
   const { firstDay, lastDay } = useSyncExternalStore(drawn.subscribe, drawn.get, drawn.get);
   const days: number[] = [];
   for (let i = Math.max(0, firstDay); i <= Math.min(lastDay, span.days - 1); i++) days.push(i);
@@ -205,6 +202,7 @@ const RoomTrack = memo(function RoomTrack({
   onCut,
 }: RoomTrackProps) {
   const t = useTranslations();
+  const LABEL_WIDTH = useRowLabelWidth();
   const { setNodeRef, isOver } = useDroppable({
     id: `room:${room.id}`,
     data: { roomId: room.id },
@@ -492,6 +490,7 @@ function PastUnplacedRow({
   rowBookings: CalendarBooking[];
 }) {
   const t = useTranslations("calendar");
+  const LABEL_WIDTH = useRowLabelWidth();
   const { span, dayWidth, selectedId, onOpen } = props;
   const { firstDay, lastDay } = useSyncExternalStore(drawn.subscribe, drawn.get, drawn.get);
   const visible = (start: IsoDate, end: IsoDate) => dayIndex(span, end) >= firstDay && dayIndex(span, start) <= lastDay;
@@ -573,6 +572,7 @@ function PastUnplacedRow({
 
 /** The day header and one row per apartment; day cells are drawn around the visible days, bars for all loaded data. */
 export const CalendarGrid = memo(function CalendarGrid(props: CalendarGridProps) {
+  const LABEL_WIDTH = useRowLabelWidth();
   const { drawn, bookings, proposed, today, blocks, rooms, cut } = props;
   const { byRoom, jointsByRoom, proposedByRoom, pastUnplaced, blocksByRoom, gapsByRoom } = useMemo(() => {
     const byRoom = new Map<string, RowBar[]>();

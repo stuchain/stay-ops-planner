@@ -34,21 +34,23 @@ function MonthTable({ ledger, view }: { ledger: LedgerYearData; view: IncomeView
   const t = useTranslations();
   const locale = useLocale();
   const money = (cents: number) => formatMoney(cents, locale);
-  const cell = "px-3 py-3 text-right tabular-nums whitespace-nowrap";
+  const cell = "px-3 py-3 text-right tabular-nums whitespace-nowrap phone:px-2";
+  // On a phone the table scrolls sideways; the month stays in view on the left.
+  const first = "phone:sticky phone:left-0 phone:z-[1] phone:px-2";
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-base phone:text-sm">
         <thead>
           <tr className="border-text-muted border-b-2">
-            <th scope="col" className="px-3 py-3 text-left font-bold">
+            <th scope="col" className={cn("bg-surface px-3 py-3 text-left font-bold", first)}>
               {t("income.colMonth")}
             </th>
             {ledger.apartments.map((a) => (
-              <th key={a.index} scope="col" className="px-3 py-3 text-right font-bold whitespace-nowrap">
+              <th key={a.index} scope="col" className="px-3 py-3 text-right font-bold whitespace-nowrap phone:px-2">
                 {a.label}
               </th>
             ))}
-            <th scope="col" className="px-3 py-3 text-right font-bold">
+            <th scope="col" className="px-3 py-3 text-right font-bold phone:px-2">
               {t("income.colTotal")}
             </th>
           </tr>
@@ -63,7 +65,16 @@ function MonthTable({ ledger, view }: { ledger: LedgerYearData; view: IncomeView
                 m.kind === "expected" && "text-text-muted",
               )}
             >
-              <th scope="row" className="px-3 py-3 text-left font-medium whitespace-nowrap">
+              <th
+                scope="row"
+                className={cn(
+                  "px-3 py-3 text-left font-medium whitespace-nowrap",
+                  m.kind === "current" ? "bg-accent-soft" : "bg-surface",
+                  first,
+                  // The row's line is lost under a cell that stays in place; draw it on the cell itself.
+                  "phone:shadow-[inset_0_-1px_0_var(--so-border)]",
+                )}
+              >
                 {t("common.month", { month: m.month })}{" "}
                 {m.kind === "expected" ? <span className="text-text-muted">{t("income.monthExpected")}</span> : null}
                 {m.kind === "current" ? <Badge tone="info">{t("income.now")}</Badge> : null}
@@ -79,7 +90,7 @@ function MonthTable({ ledger, view }: { ledger: LedgerYearData; view: IncomeView
         </tbody>
         <tfoot>
           <tr className="border-text-muted border-t-2 font-bold">
-            <th scope="row" className="px-3 py-3 text-left">
+            <th scope="row" className={cn("bg-surface px-3 py-3 text-left", first)}>
               {t("income.yearTotal")}
             </th>
             {ledger.totals.byRentalCents.map((v, i) => (

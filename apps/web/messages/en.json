@@ -107,7 +107,8 @@
     "free": "Free",
     "busy": "Taken",
     "busyBy": "Taken: {guest}",
-    "freeSmall": "Free, but small"
+    "freeSmall": "Free, but small",
+    "upToShort": "up to {count}"
   },
   "calendar": {
     "title": "Calendar",

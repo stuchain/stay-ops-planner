@@ -34,7 +34,8 @@ import { MoreMenu } from "./MoreMenu";
 import { BookingPanel } from "./BookingPanel";
 import { useUnsavedGuard } from "./useUnsavedGuard";
 import { ColourKey } from "./ColourKey";
-import { CalendarGrid, LABEL_WIDTH, type DropState, type Placement } from "./CalendarGrid";
+import { CalendarGrid, type DropState, type Placement } from "./CalendarGrid";
+import { ROW_LABEL_WIDTH, useRowLabelWidth } from "@/ui/ApartmentRow";
 import type { DragData } from "./DraggableBar";
 import { Tray } from "./Tray";
 import {
@@ -124,12 +125,13 @@ export function CalendarScreen({ today }: CalendarScreenProps) {
   });
   const [zoom, setZoom] = useState<Zoom>("month");
   const dayWidth = DAY_WIDTH[zoom];
+  const labelWidth = useRowLabelWidth();
   const scroller = useRef<HTMLDivElement>(null);
   // The day columns drawn; changes only every couple of weeks of scrolling (see drawnDays). The grid reads it
   // directly; this screen only follows which blocks of data to load.
   const [drawn] = useState(() =>
     createDrawnDaysStore(
-      drawnDays(Math.max(0, dayIndex(span, start) - 2) * DAY_WIDTH.month, 1200, DAY_WIDTH.month, LABEL_WIDTH),
+      drawnDays(Math.max(0, dayIndex(span, start) - 2) * DAY_WIDTH.month, 1200, DAY_WIDTH.month, ROW_LABEL_WIDTH),
     ),
   );
   // /app/calendar?booking=<id> (from the Today screen) opens that booking's panel.
@@ -234,7 +236,7 @@ export function CalendarScreen({ today }: CalendarScreenProps) {
     (booking: CalendarBooking) => {
       const el = scroller.current;
       if (!el) return;
-      const visible = el.clientWidth - LABEL_WIDTH;
+      const visible = el.clientWidth - labelWidth;
       const from = (dayIndex(span, booking.checkin) + 0.5) * dayWidth;
       const to = (dayIndex(span, booking.checkout) + 0.5) * dayWidth;
       if (from >= el.scrollLeft && to <= el.scrollLeft + visible) return;
@@ -243,7 +245,7 @@ export function CalendarScreen({ today }: CalendarScreenProps) {
       const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
       el.scrollTo({ left: Math.max(0, left), behavior: reduce ? "auto" : "smooth" });
     },
-    [span, dayWidth],
+    [span, dayWidth, labelWidth],
   );
   // Only when the person picks one (a tray card, or dragging one), so the calendar never jumps on its own later.
   const revealBooking = useCallback(
@@ -277,11 +279,11 @@ export function CalendarScreen({ today }: CalendarScreenProps) {
     const el = scroller.current;
     if (!el) return;
     // Only a new step of drawn days re-renders the calendar; plain scrolling is left to the browser.
-    drawn.set(drawnDays(el.scrollLeft, el.clientWidth, dayWidth, LABEL_WIDTH));
+    drawn.set(drawnDays(el.scrollLeft, el.clientWidth, dayWidth, labelWidth));
     if (!positioned.current) return;
     const first = Math.max(0, Math.floor(el.scrollLeft / dayWidth) + 2);
     anchor.current = first < span.days ? dateAt(span, first) : today;
-  }, [drawn, dayWidth, span, today]);
+  }, [drawn, dayWidth, labelWidth, span, today]);
 
   useEffect(() => {
     onScroll();
@@ -425,7 +427,7 @@ export function CalendarScreen({ today }: CalendarScreenProps) {
             <IconButton label={t("calendar.nextMonth")} icon={ChevronRight} onClick={() => shiftMonth(1)} />
             <ChoiceGroup<"week" | "month">
               size="md"
-              className="ml-2"
+              className="ml-2 phone:ml-0"
               label={t("calendar.view")}
               value={zoom}
               onChange={setZoom}
@@ -434,7 +436,7 @@ export function CalendarScreen({ today }: CalendarScreenProps) {
                 { value: "month", label: t("calendar.month") },
               ]}
             />
-            <MoreMenu className="ml-2" onPrint={openPrint} />
+            <MoreMenu className="ml-2 phone:ml-0" onPrint={openPrint} />
           </div>
         }
       />

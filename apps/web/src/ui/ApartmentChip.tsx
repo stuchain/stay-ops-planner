@@ -19,7 +19,7 @@ export function ApartmentChip({ name, inactive = false, inactiveLabel, className
         className,
       )}
     >
-      <span>{name}</span>
+      <span className="min-w-0 truncate">{name}</span>
       {inactive ? <span className="text-xs font-normal">· {inactiveLabel ?? t("inactive")}</span> : null}
     </span>
   );

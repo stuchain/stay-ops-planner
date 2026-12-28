@@ -22,6 +22,7 @@ import type { CleaningCalendar as CalendarData, CleaningRoom, CleaningStay, Turn
 import { useCanChange } from "@/features/shell/role";
 import { Button } from "@/ui/Button";
 import { cn } from "@/ui/cn";
+import { usePhoneWidth } from "@/ui/useNarrowScreen";
 import { MonthPrintChooser } from "./MonthPrintChooser";
 import { ErrorState } from "@/ui/ErrorState";
 import { IconButton } from "@/ui/IconButton";
@@ -39,7 +40,12 @@ import { useTurnoverActions } from "./useTurnoverActions";
 const DAYS = 21;
 /** Width of one day column and of the apartment names, in px. */
 const DAY_PX = 76;
-const HEAD_PX = 168;
+const HEAD_PX_WIDE = 168;
+/** On a phone the apartment column shrinks so more days fit. */
+const HEAD_PX_NARROW = 96;
+function useHeadPx(): number {
+  return usePhoneWidth(HEAD_PX_NARROW, HEAD_PX_WIDE);
+}
 
 type Kind = TurnoverTask["kind"];
 const KINDS: Kind[] = ["AA", "A", "S"];
@@ -264,14 +270,28 @@ function RoomRow({
 }) {
   const t = useTranslations("cleaningCalendar");
   const tCommon = useTranslations("common");
+  const tUi = useTranslations("ui");
   const first = days[0]!;
   const stays = data.stays.filter((s) => s.roomId === room.id);
   const noName = tCommon("noName");
+  const HEAD_PX = useHeadPx();
+  const capacityText = room.capacity
+    ? HEAD_PX !== HEAD_PX_WIDE
+      ? tUi("upToShort", { count: room.capacity })
+      : t("upTo", { count: room.capacity })
+    : null;
   return (
     <div className="relative grid" style={{ gridTemplateColumns: `${HEAD_PX}px repeat(${DAYS}, ${DAY_PX}px)` }}>
-      <div className="border-border bg-surface sticky left-0 z-20 flex flex-col justify-center border-b px-4">
-        <span className="text-lg font-semibold">{room.name}</span>
-        {room.capacity ? <span className="text-text-muted text-sm">{t("upTo", { count: room.capacity })}</span> : null}
+      <div
+        className={cn(
+          "border-border bg-surface sticky left-0 z-20 flex min-w-0 flex-col justify-center border-b",
+          HEAD_PX !== HEAD_PX_WIDE ? "px-2" : "px-4",
+        )}
+      >
+        <span className={cn("truncate font-semibold", HEAD_PX !== HEAD_PX_WIDE ? "text-base" : "text-lg")}>
+          {room.name}
+        </span>
+        {capacityText ? <span className="text-text-muted text-sm">{capacityText}</span> : null}
       </div>
       {days.map((day) => (
         <DayCell
@@ -593,6 +613,7 @@ function DetailPanel({
  */
 export function CleaningCalendar({ viewSwitch, onPrint }: { viewSwitch: ReactNode; onPrint: () => void }) {
   const t = useTranslations("cleaningCalendar");
+  const HEAD_PX = useHeadPx();
   const tTurnovers = useTranslations("turnovers");
   const locale = useLocale() as UiLocale;
   const errorText = useErrorText();

@@ -44,7 +44,7 @@ function StayRow({ stay, line, showKind = false }: { stay: TodayStay; line: Line
         {showKind ? (
           <span
             className={cn(
-              "w-24 flex-none text-sm font-bold uppercase",
+              "w-24 flex-none text-sm font-bold uppercase phone:w-full",
               line === "arrival" ? "text-success-text" : "text-text-muted",
             )}
           >

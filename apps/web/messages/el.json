@@ -107,7 +107,8 @@
     "free": "Ελεύθερο",
     "busy": "Κλεισμένο",
     "busyBy": "Κλεισμένο: {guest}",
-    "freeSmall": "Ελεύθερο, αλλά μικρό"
+    "freeSmall": "Ελεύθερο, αλλά μικρό",
+    "upToShort": "έως {count}"
   },
   "calendar": {
     "title": "Ημερολόγιο",

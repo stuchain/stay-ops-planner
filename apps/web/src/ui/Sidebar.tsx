@@ -64,7 +64,7 @@ function NavList({
                 "flex items-center gap-3 rounded-sm px-4 font-medium",
                 compact
                   ? "text-sm h-11"
-                  : "text-base h-14 phone:h-16 phone:flex-col phone:justify-center phone:gap-1 phone:px-1 phone:text-[11px] phone:tracking-tight",
+                  : "text-base h-14 phone:h-16 phone:flex-col phone:justify-center phone:gap-1 phone:px-0 phone:text-[10.5px] phone:tracking-tighter",
                 item.current ? "bg-accent-soft text-accent" : "text-text hover:bg-surface-muted",
               )}
             >
@@ -106,7 +106,7 @@ export function Sidebar({
         className,
       )}
     >
-      <nav aria-label={navLabel ?? t("label")} className="p-3 phone:p-1">
+      <nav aria-label={navLabel ?? t("label")} className="p-3 phone:px-0.5 phone:py-1">
         <NavList items={items} Link={Link} />
       </nav>
       {secondary ? (

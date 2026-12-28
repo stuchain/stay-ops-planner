@@ -56,7 +56,8 @@ export function MoreMenu({ onPrint, className }: { onPrint: () => void; classNam
         className={cn(buttonBase, buttonVariants.secondary, buttonSizes.md)}
       >
         <MoreHorizontal size={20} aria-hidden="true" />
-        {t("more")}
+        {/* On a phone only the dots, so the calendar's buttons take two lines instead of three. */}
+        <span className="phone:sr-only">{t("more")}</span>
       </button>
       {/* Rendered only while open: the theme has no CSS reset, so a `hidden` attribute loses to `flex`. */}
       {open ? (
