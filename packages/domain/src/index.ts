@@ -14,3 +14,4 @@ export * from "./stats.js";
 export * from "./pieces.js";
 export * from "./paperCalendar.js";
 export * from "./sheetFormat.js";
+export * from "./sheetFormula.js";

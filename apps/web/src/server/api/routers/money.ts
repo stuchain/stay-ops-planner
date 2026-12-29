@@ -15,6 +15,7 @@ import {
   setSheetCell,
   sheetColumns,
 } from "@/server/useCases/sheetColumns";
+import { deleteFreeRow, insertFreeRow, setFreeCell, sheetFreeRows } from "@/server/useCases/sheetFreeRows";
 import { saveSheetTaxBrackets, saveTaxRules, taxRulesForEditing } from "@/server/useCases/taxRules";
 import {
   addManualLedgerRow,
@@ -117,6 +118,29 @@ export const moneyRouter = createTRPCRouter({
       }),
     )
     .mutation(({ input }) => setSheetCell(input.columnId, input.rowKey, input.value)),
+
+  /** Free rows under the sheet where dad writes his own text, numbers and sums. */
+  sheetFreeRows: operatorProcedure.input(z.object({ year })).query(({ input }) => sheetFreeRows(input.year)),
+
+  insertFreeRow: operatorProcedure
+    .input(z.object({ year, position: z.number().int().min(0).max(500) }))
+    .mutation(({ input }) => insertFreeRow(input.year, input.position)),
+
+  deleteFreeRow: operatorProcedure
+    .input(z.object({ id: z.string().min(1).max(200) }))
+    .mutation(({ input }) => deleteFreeRow(input.id)),
+
+  setFreeCell: operatorProcedure
+    .input(
+      z.object({
+        year,
+        rowId: z.string().min(1).max(200).optional(),
+        position: z.number().int().min(0).max(500),
+        colKey: z.string().min(1).max(200),
+        input: z.string().max(2000),
+      }),
+    )
+    .mutation(({ input }) => setFreeCell(input)),
 
   /** A year's tax brackets for the Dev mode editor (admins only). */
   taxRules: adminProcedure.input(z.object({ year })).query(({ input }) => taxRulesForEditing(input.year)),

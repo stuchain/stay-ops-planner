@@ -274,6 +274,32 @@ model SheetColumn {
   @@map("sheet_columns")
 }
 
+/// A free row under the sheet's tax row, where dad writes his own text, numbers and sums.
+model SheetFreeRow {
+  id        String          @id @default(cuid())
+  year      Int
+  position  Int
+  createdAt DateTime        @default(now()) @map("created_at")
+  cells     SheetFreeCell[]
+
+  @@index([year])
+  @@map("sheet_free_rows")
+}
+
+/// A cell of a free row: text, a number, or a formula ("=…") stored so it keeps pointing at the same cells.
+model SheetFreeCell {
+  id        String       @id @default(cuid())
+  rowId     String       @map("row_id")
+  /// The column: a sheet field ("payoutCents"), "last" for R, or "added:<column id>".
+  colKey    String       @map("col_key")
+  input     String
+  updatedAt DateTime     @updatedAt @map("updated_at")
+  row       SheetFreeRow @relation(fields: [rowId], references: [id], onDelete: Cascade)
+
+  @@unique([rowId, colKey])
+  @@map("sheet_free_cells")
+}
+
 /// What is written in an added column, one cell per sheet row.
 model SheetCell {
   id        String      @id @default(cuid())

@@ -28,10 +28,14 @@ const calls = vi.hoisted(() => ({
   renameColumn: vi.fn(),
   removeColumn: vi.fn(),
   setCell: vi.fn(),
+  setFree: vi.fn(),
+  insertFree: vi.fn(),
+  removeFree: vi.fn(),
 }));
 const saved = vi.hoisted(() => ({
   formats: {} as Record<string, unknown>,
   columns: { columns: [], cells: {} } as { columns: unknown[]; cells: Record<string, Record<string, string>> },
+  free: [] as { id: string; cells: Record<string, string> }[],
 }));
 
 vi.mock("@/api/client", () => {
@@ -65,6 +69,16 @@ vi.mock("@/api/client", () => {
       deleteSheetColumn: mutation((i) => calls.removeColumn(i)),
       setSheetCell: mutation((i) => calls.setCell(i)),
       setSheetTaxBrackets: mutation((i) => calls.taxBrackets(i)),
+      sheetFreeRows: {
+        queryKey: (input: unknown) => ["money", "sheetFreeRows", input],
+        queryOptions: (input: unknown) => ({
+          queryKey: ["money", "sheetFreeRows", input],
+          queryFn: async () => saved.free,
+        }),
+      },
+      setFreeCell: mutation((i) => calls.setFree(i)),
+      insertFreeRow: mutation((i) => calls.insertFree(i)),
+      deleteFreeRow: mutation((i) => calls.removeFree(i)),
     },
   };
   return { useTRPC: () => trpc };
@@ -77,6 +91,7 @@ beforeEach(() => {
   Object.values(calls).forEach((f) => f.mockReset().mockResolvedValue({}));
   saved.formats = {};
   saved.columns = { columns: [], cells: {} };
+  saved.free = [];
 });
 
 const c = (euros: number) => cents(Math.round(euros * 100));
@@ -394,6 +409,58 @@ describe("ExcelSheet", () => {
     await userEvent.clear(nameField);
     await userEvent.type(nameField, "ΠΛΗΡΩΜΗ{Enter}");
     await waitFor(() => expect(calls.renameColumn).toHaveBeenCalledWith({ id: "c1", label: "ΠΛΗΡΩΜΗ" }));
+  });
+
+  it("works out dad's own sums in the free rows under the tax row", async () => {
+    saved.free = [
+      {
+        id: "f1",
+        cells: {
+          name: "ΚΑΘΑΡΑ",
+          last: "={foot:total|last}-{foot:tax|last}",
+          payoutCents: `=SUM({${verena.key}|payoutCents}:{${elena.key}|payoutCents})`,
+          soloCents: "={free:f1|soloCents}+1",
+          airbnbCents: "1.000,5",
+        },
+      },
+    ];
+    show([verena, elena]);
+    const grid = screen.getByRole("grid", { name: "Έσοδα 2026, σαν το Excel" });
+    const net = await within(grid).findByRole("gridcell", { name: "R43: 845,75" });
+    expect(within(grid).getByRole("gridcell", { name: "B43: ΚΑΘΑΡΑ" })).toBeTruthy();
+    expect(within(grid).getByRole("gridcell", { name: /^L43: 1429,71/ })).toBeTruthy();
+    expect(within(grid).getByRole("gridcell", { name: /^J43: #CYCLE!/ })).toBeTruthy();
+    expect(within(grid).getByRole("gridcell", { name: "G43: 1000,5" })).toBeTruthy();
+    await userEvent.click(net);
+    expect(screen.getByLabelText("Κελί").textContent).toBe("R43");
+    expect((screen.getByRole("textbox", { name: "Γραμμή τύπων" }) as HTMLInputElement).value).toBe("=R40-R42");
+  });
+
+  it("saves a formula typed into an empty free row so it follows its cells", async () => {
+    show([verena, elena]);
+    const grid = screen.getByRole("grid", { name: "Έσοδα 2026, σαν το Excel" });
+    await userEvent.click(within(grid).getByRole("gridcell", { name: "L44" }));
+    const bar = screen.getByRole("textbox", { name: "Γραμμή τύπων" });
+    await userEvent.type(bar, "=SUM(L2:L39)*2{Enter}");
+    await waitFor(() => expect(calls.setFree).toHaveBeenCalled());
+    const sent = calls.setFree.mock.calls[0]![0] as { position: number; colKey: string; input: string };
+    expect(sent).toMatchObject({ year: 2026, position: 1, colKey: "payoutCents" });
+    expect(sent.input).toMatch(/^=SUM\(\{[^}]+\|payoutCents\}:\{[^}]+\|payoutCents\}\)\*2$/);
+  });
+
+  it("adds and deletes free rows from the row number", async () => {
+    saved.free = [{ id: "f1", cells: { name: "x" } }];
+    show([verena, elena]);
+    const grid = screen.getByRole("grid", { name: "Έσοδα 2026, σαν το Excel" });
+    const rowNumber = (await within(grid).findByRole("gridcell", { name: "B43: x" }))
+      .closest("tr")!
+      .querySelector("th")!;
+    await userEvent.pointer({ keys: "[MouseRight]", target: rowNumber });
+    await userEvent.click(screen.getByRole("menuitem", { name: "Εισαγωγή 1 γραμμής από κάτω" }));
+    await waitFor(() => expect(calls.insertFree).toHaveBeenCalledWith({ year: 2026, position: 1 }));
+    await userEvent.pointer({ keys: "[MouseRight]", target: rowNumber });
+    await userEvent.click(screen.getByRole("menuitem", { name: "Διαγραφή γραμμής" }));
+    await waitFor(() => expect(calls.removeFree).toHaveBeenCalledWith({ id: "f1" }));
   });
 
   it("saves a typed amount as a correction of that cell", async () => {

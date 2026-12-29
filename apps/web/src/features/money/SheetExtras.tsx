@@ -436,3 +436,155 @@ export function AddedCell({
     </td>
   );
 }
+
+/** The free rows under the sheet: dad's own text, numbers and sums. */
+export function useFreeRows(year: number) {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const errorText = useErrorText();
+  const key = trpc.money.sheetFreeRows.queryKey({ year });
+  const query = useQuery(trpc.money.sheetFreeRows.queryOptions({ year }));
+  const rows = (query.data as FreeRows | undefined) ?? [];
+  const refresh = () => queryClient.invalidateQueries({ queryKey: key });
+  const onError = (error: unknown) => showToast({ message: errorText(error), tone: "danger" });
+  return {
+    rows,
+    insert: useMutation({ ...trpc.money.insertFreeRow.mutationOptions(), onSuccess: refresh, onError }),
+    remove: useMutation({ ...trpc.money.deleteFreeRow.mutationOptions(), onSuccess: refresh, onError }),
+    setCell: useMutation(
+      trpc.money.setFreeCell.mutationOptions({
+        // One at a time: a second cell typed in a brand-new row must find the row the first one made.
+        scope: { id: `free-cells-${year}` },
+        onMutate: async ({ rowId, colKey, input }) => {
+          await queryClient.cancelQueries({ queryKey: key });
+          const previous = queryClient.getQueryData(key);
+          if (rowId) {
+            queryClient.setQueryData(
+              key,
+              (old) =>
+                ((old as FreeRows | undefined) ?? []).map((r) => {
+                  if (r.id !== rowId) return r;
+                  const cells = { ...r.cells };
+                  if (input.trim()) cells[colKey] = input.trim();
+                  else delete cells[colKey];
+                  return { ...r, cells };
+                }) as typeof old,
+            );
+          }
+          return { previous };
+        },
+        onError: (error, _vars, context) => {
+          if (context?.previous) queryClient.setQueryData(key, context.previous);
+          onError(error);
+        },
+        onSettled: refresh,
+      }),
+    ),
+  };
+}
+
+type FreeRows = readonly { readonly id: string; readonly cells: Readonly<Record<string, string>> }[];
+
+/**
+ * A free cell: shows the result, and the formula when opened. Click picks it (the fx bar shows
+ * what was typed), as in Sheets; a double click, Enter or simply typing opens it here.
+ */
+export function FreeCell({
+  shown,
+  typed,
+  label,
+  picked,
+  className,
+  onPick,
+  onSave,
+}: {
+  shown: string;
+  typed: string;
+  label: string;
+  picked: boolean;
+  className: string;
+  onPick: () => void;
+  onSave: (text: string) => void;
+}) {
+  /** What is being typed while the cell is open, or null when it isn't. */
+  const [draft, setDraft] = useState<string | null>(null);
+  const cancelled = useRef(false);
+  const cell = useRef<HTMLTableCellElement>(null);
+  useEffect(() => {
+    if (picked && draft === null) cell.current?.focus({ preventScroll: true });
+  }, [picked, draft]);
+  const open = (text: string) => {
+    cancelled.current = false;
+    setDraft(text);
+  };
+  return (
+    <td
+      ref={cell}
+      role="gridcell"
+      tabIndex={picked ? 0 : -1}
+      aria-selected={picked}
+      aria-label={shown ? `${label}: ${shown}` : label}
+      title={typed.startsWith("=") ? typed : undefined}
+      onClick={(e) => {
+        // Take the keys at once, before the sheet has drawn the cell as picked.
+        e.currentTarget.focus({ preventScroll: true });
+        if (!picked) onPick();
+      }}
+      onDoubleClick={() => draft === null && open(typed)}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
+        e.stopPropagation();
+        const printable = e.key.length === 1;
+        if (draft !== null) {
+          // Keys typed faster than the box opens still land in it.
+          if (printable) {
+            e.preventDefault();
+            const key = e.key;
+            setDraft((d) => (d ?? "") + key);
+          }
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          open(typed);
+        } else if (e.key === "Delete" || e.key === "Backspace") {
+          e.preventDefault();
+          if (typed) onSave("");
+        } else if (printable) {
+          e.preventDefault();
+          open(e.key);
+        }
+      }}
+      className={cn(
+        className,
+        "relative cursor-cell",
+        picked && "outline-2 -outline-offset-2 outline-[#1A73E8] outline-solid",
+      )}
+    >
+      {draft !== null ? (
+        <input
+          autoFocus
+          aria-label={label}
+          value={draft}
+          onChange={(e) => setDraft(e.currentTarget.value)}
+          maxLength={2000}
+          spellCheck={false}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              cancelled.current = true;
+              e.currentTarget.blur();
+            }
+          }}
+          onBlur={() => {
+            const text = draft;
+            setDraft(null);
+            if (!cancelled.current && text.trim() !== typed.trim()) onSave(text);
+          }}
+          className="h-6 w-full bg-white px-1 text-left text-inherit shadow-[inset_0_0_0_2px_#1A73E8] outline-none"
+        />
+      ) : (
+        shown
+      )}
+    </td>
+  );
+}

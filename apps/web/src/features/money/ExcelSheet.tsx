@@ -42,7 +42,17 @@ import {
   SHEET_COLUMNS,
   type SheetLine,
 } from "./sheetModel";
-import { AddedCell, MenuItem, MenuNameField, SheetMenu, TaxFormulaBar, useAddedColumns } from "./SheetExtras";
+import {
+  AddedCell,
+  FreeCell,
+  MenuItem,
+  MenuNameField,
+  SheetMenu,
+  TaxFormulaBar,
+  useAddedColumns,
+  useFreeRows,
+} from "./SheetExtras";
+import { addedLetter, buildGrid, LAST_LETTER } from "./sheetGrid";
 import { SheetToolbar } from "./SheetToolbar";
 
 /** The sheet's own colours, from his spreadsheet. It stays white paper, like his Google Sheet. */
@@ -62,24 +72,14 @@ const XL = {
 const SHEET_WIDTH = 46 + 6 + SHEET_COLUMNS.reduce((sum, c) => sum + c.width, 0) + 80;
 
 /** The empty column after the apartments, where his sheet kept the grand total. */
-const LAST_LETTER = "R";
 /** Width of a column dad added. */
 const ADDED_WIDTH = 150;
-
-/** Letters after R for the added columns: S, T, … Z, AA, AB, … */
-function addedLetter(i: number): string {
-  let n = 18 + i; // R is the 18th letter, counted from 0
-  let out = "";
-  do {
-    out = String.fromCharCode(65 + (n % 26)) + out;
-    n = Math.floor(n / 26) - 1;
-  } while (n >= 0);
-  return out;
-}
 
 /** A cell of the totals rows under the sheet. Column = index in SHEET_COLUMNS, or SHEET_COLUMNS.length for the last one. */
 type FootRow = "total" | "solo" | "tax";
 type FootPos = { row: FootRow; col: number };
+/** A cell in the free rows under the tax row: which row (saved or one of the empty ones) and column. */
+type FreePos = { position: number; colKey: string };
 
 const ZOOMS = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const ZOOM_KEY = "stayops.money.sheetZoom";
@@ -155,6 +155,8 @@ export function ExcelSheet({
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const [search, setSearch] = useState<string | null>(null);
   const [foot, setFoot] = useState<FootPos | null>(null);
+  const [free, setFree] = useState<FreePos | null>(null);
+  const [freeMenu, setFreeMenu] = useState<{ position: number; id: string | null; x: number; y: number } | null>(null);
   const [rowMenu, setRowMenu] = useState<{ lineKey: string; x: number; y: number } | null>(null);
   const [colMenu, setColMenu] = useState<{
     added: number | null;
@@ -168,6 +170,7 @@ export function ExcelSheet({
   const table = useRef<HTMLTableElement>(null);
 
   const added = useAddedColumns(ledger.year);
+  const freeRows = useFreeRows(ledger.year);
   const addedColumns = added.data.columns;
   const formatsKey = trpc.money.sheetFormats.queryKey({ year: ledger.year });
   const formatsQuery = useQuery(trpc.money.sheetFormats.queryOptions({ year: ledger.year }));
@@ -269,6 +272,7 @@ export function ExcelSheet({
     else setAnchor(null);
     setSel({ lineKey, col });
     setFoot(null);
+    setFree(null);
     setConfirmDelete(false);
     setNoteDraft(null);
     requestAnimationFrame(() => focusCell(lineKey, col));
@@ -583,7 +587,52 @@ export function ExcelSheet({
     setSel(null);
     setAnchor(null);
     setEditing(null);
+    setFree(null);
     setFoot(pos);
+  }
+
+  // Dad's own rows under the tax row: text, numbers and his own sums over any cell of the sheet.
+  const grid = useMemo(
+    () =>
+      buildGrid({
+        ledger,
+        lines,
+        footLine,
+        added: addedColumns,
+        addedCells: added.data.cells,
+        freeRows: freeRows.rows,
+      }),
+    // footLine is worked out from lines on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ledger, lines, addedColumns, added.data.cells, freeRows.rows],
+  );
+  const freeLetter = (colKey: string) => grid.columns.find((c) => c.key === colKey)?.letter ?? "";
+  // Free rows are followed by place: an empty row keeps its place once its first cell is saved.
+  const freeLine = free ? grid.free[free.position] : undefined;
+  const freeBar = free && freeLine ? grid.freeText(freeLine.key, free.colKey) : "";
+
+  function pickFree(pos: FreePos) {
+    setSel(null);
+    setAnchor(null);
+    setEditing(null);
+    setFoot(null);
+    setFree(pos);
+  }
+
+  function saveFree(pos: FreePos, text: string) {
+    const id = grid.free[pos.position]?.id;
+    freeRows.setCell.mutate({
+      year: ledger.year,
+      position: pos.position,
+      colKey: pos.colKey,
+      input: grid.toStored(text.trim()),
+      ...(id ? { rowId: id } : {}),
+    });
+  }
+
+  function insertFreeRow(position: number) {
+    freeRows.insert.mutate({ year: ledger.year, position: Math.min(position, freeRows.rows.length) });
+    setFreeMenu(null);
   }
 
   function commitBar(text: string) {
@@ -594,11 +643,13 @@ export function ExcelSheet({
   // Formula bar: where we are, what the cell holds, and Hosthub's value when it was changed by hand.
   const nameBox = foot
     ? `${footLetter(foot.col)}${footLine[foot.row]}`
-    : sel && selLine && selColumn
-      ? range && (range.top !== range.bottom || range.left !== range.right)
-        ? `${SHEET_COLUMNS[range.left]!.letter}${cellLines[range.top]!.line}:${SHEET_COLUMNS[range.right]!.letter}${cellLines[range.bottom]!.line}`
-        : `${selColumn.letter}${selLine.line}`
-      : "";
+    : free && freeLine
+      ? `${freeLetter(free.colKey)}${freeLine.line}`
+      : sel && selLine && selColumn
+        ? range && (range.top !== range.bottom || range.left !== range.right)
+          ? `${SHEET_COLUMNS[range.left]!.letter}${cellLines[range.top]!.line}:${SHEET_COLUMNS[range.right]!.letter}${cellLines[range.bottom]!.line}`
+          : `${selColumn.letter}${selLine.line}`
+        : "";
   const barValue = selLine?.type === "row" && selColumn ? editText(selLine.row, selColumn, basis) : "";
 
   const selRow = selLine?.type === "row" ? selLine.row : null;
@@ -684,6 +735,31 @@ export function ExcelSheet({
             </output>
             <span className="text-sm text-[#5F6368]">{t("income.sheet.formula.auto")}</span>
           </>
+        ) : free ? (
+          <input
+            key={`${free.position}|${free.colKey}|${freeBar}`}
+            aria-label={t("income.sheet.formulaBar")}
+            defaultValue={freeBar}
+            maxLength={2000}
+            spellCheck={false}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.currentTarget.dataset.done = "1";
+                if (e.currentTarget.value.trim() !== freeBar.trim()) saveFree(free, e.currentTarget.value);
+              }
+              if (e.key === "Escape") {
+                e.currentTarget.value = freeBar;
+                e.currentTarget.dataset.done = "1";
+              }
+            }}
+            onFocus={(e) => delete e.currentTarget.dataset.done}
+            onBlur={(e) => {
+              if (!e.currentTarget.dataset.done && e.currentTarget.value.trim() !== freeBar.trim()) {
+                saveFree(free, e.currentTarget.value);
+              }
+            }}
+            className="min-h-8 min-w-0 flex-[1_1_14rem] border-0 border-l border-[#DADCE0] bg-transparent px-2 py-1 text-[15px] outline-none focus:bg-white focus:shadow-[inset_0_0_0_2px_#1A73E8]"
+          />
         ) : (
           <input
             key={sel ? `${sel.lineKey}|${sel.col}|${barValue}` : "none"}
@@ -1202,6 +1278,45 @@ export function ExcelSheet({
                 </tr>
               );
             })}
+            {grid.free.map((f) => (
+              <tr
+                key={f.position}
+                data-free-row={f.position}
+                className={cn(f.position === 0 && "[&>*]:border-t-2 [&>*]:border-t-ink")}
+              >
+                <th
+                  scope="row"
+                  className={cn(stickyRn, XL.head, "cursor-context-menu font-normal")}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setFreeMenu({ position: f.position, id: f.id, x: e.clientX, y: e.clientY });
+                  }}
+                >
+                  {f.line}
+                </th>
+                <td className={stickyA} />
+                {grid.columns.map((c, ci) => {
+                  const pos: FreePos = { position: f.position, colKey: c.key };
+                  const shown = grid.freeShown(f.key, c.key);
+                  return (
+                    <FreeCell
+                      key={c.key}
+                      shown={shown}
+                      typed={grid.freeText(f.key, c.key)}
+                      label={`${c.letter}${f.line}`}
+                      picked={free?.position === f.position && free.colKey === c.key}
+                      onPick={() => pickFree(pos)}
+                      onSave={(text) => saveFree(pos, text)}
+                      className={cn(
+                        "max-w-0 overflow-hidden text-ellipsis",
+                        ci === 0 ? cn(stickyB, "bg-white px-1.5 text-[14px]") : "bg-white",
+                        /^-?[\d.]+(,\d+)?$/.test(shown) || shown.startsWith("#") ? "!text-right" : "!text-left",
+                      )}
+                    />
+                  );
+                })}
+              </tr>
+            ))}
           </tfoot>
         </table>
       </div>
@@ -1263,6 +1378,28 @@ export function ExcelSheet({
               select(menuLine.key, 0);
               setConfirmDelete(true);
               setRowMenu(null);
+            }}
+          >
+            {t("income.sheet.rows.delete")}
+          </MenuItem>
+        </SheetMenu>
+      ) : null}
+
+      {freeMenu ? (
+        <SheetMenu
+          label={t("income.sheet.rows.menu", { row: freeMenu.position + footLine.tax + 1 })}
+          at={freeMenu}
+          onClose={() => setFreeMenu(null)}
+        >
+          <MenuItem onClick={() => insertFreeRow(freeMenu.position)}>{t("income.sheet.rows.insertAbove")}</MenuItem>
+          <MenuItem onClick={() => insertFreeRow(freeMenu.position + 1)}>{t("income.sheet.rows.insertBelow")}</MenuItem>
+          <hr className="my-1 border-[#E0E0E0]" />
+          <MenuItem
+            disabled={!freeMenu.id}
+            onClick={() => {
+              if (freeMenu.id) freeRows.remove.mutate({ id: freeMenu.id });
+              setFree(null);
+              setFreeMenu(null);
             }}
           >
             {t("income.sheet.rows.delete")}
