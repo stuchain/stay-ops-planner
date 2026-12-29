@@ -1,5 +1,6 @@
 import { TaxBracketsSchema } from "@stay-ops/domain";
 import { z } from "zod";
+import { accountantSummary } from "@/server/useCases/accountantMonth";
 import { buildLedger } from "@/server/useCases/buildLedger";
 import { buildOccupancy } from "@/server/useCases/occupancy";
 import {
@@ -35,6 +36,11 @@ const columnLabel = z.string().trim().min(1).max(60);
 export const moneyRouter = createTRPCRouter({
   /** The year's ledger, totals and tax estimate. */
   year: operatorProcedure.input(z.object({ year })).query(({ input }) => buildLedger(input.year)),
+
+  /** How many stays each room's accountant file (Λογιστής) holds for a month. */
+  accountantMonth: operatorProcedure
+    .input(z.object({ year, month }))
+    .query(({ input }) => accountantSummary(input.year, input.month)),
 
   /** Occupancy and price per night by apartment and month, for the year and the one before. */
   occupancy: operatorProcedure.input(z.object({ year })).query(({ input }) => buildOccupancy(input.year)),

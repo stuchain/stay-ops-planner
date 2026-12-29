@@ -13,6 +13,7 @@ import { Button } from "@/ui/Button";
 import { cn } from "@/ui/cn";
 import { IconButton } from "@/ui/IconButton";
 import { showToast } from "@/ui/Toast";
+import { AccountantButton } from "./AccountantFiles";
 import { AddManualRow, newRequestId, useLedgerMutations } from "./ledgerEditing";
 import {
   allHave,
@@ -1063,6 +1064,15 @@ export function ExcelSheet({
                               : c.field === "prepaymentCents"
                                 ? t("income.sheet.band.prepayment")
                                 : "";
+                      // The apartment columns are white on a month line: the Λογιστής button sits across them.
+                      if (!cancelled && i > 11) return null;
+                      if (!cancelled && i === 11) {
+                        return (
+                          <td key={c.field} colSpan={4} className={cn(cell, "bg-white px-1.5 text-left")}>
+                            <AccountantButton year={ledger.year} month={line.month} />
+                          </td>
+                        );
+                      }
                       return (
                         <td
                           key={c.field}
@@ -1086,7 +1096,11 @@ export function ExcelSheet({
                         </td>
                       );
                     })}
-                    <td className={cn(cell, "border-r-0")} />
+                    <td className={cn(cell, "border-r-0 px-1")}>
+                      {line.month !== CANCELLED_MONTH ? (
+                        <AccountantButton year={ledger.year} month={line.month} />
+                      ) : null}
+                    </td>
                     {addedColumns.map((c) => (
                       <td key={c.id} className={cn(cell, "bg-white")} />
                     ))}

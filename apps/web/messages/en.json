@@ -351,6 +351,19 @@
     },
     "report": "Report for the accountant",
     "statistics": "Statistics",
+    "accountant": {
+      "button": "Accountant",
+      "buttonLabel": "Accountant: the 4 files for {month}",
+      "title": "Files for the accountant",
+      "subtitle": "{month} {year} · one file per room",
+      "roomLine": "Room {room} · {count, plural, =0 {no bookings} one {# booking} other {# bookings}}",
+      "aboveStay": "{count, plural, one {# with a deposit above the stay (red)} other {# with a deposit above the stay (red)}}",
+      "noDeposit": "{count, plural, one {# direct booking without a deposit is left out.} other {# direct bookings without a deposit are left out.}}",
+      "noRoom": "{count, plural, one {# booking without a room (ROOM AMA) is left out.} other {# bookings without a room (ROOM AMA) are left out.}}",
+      "rule": "Each booking goes in the month it ends. Direct bookings count only the days the deposit covers.",
+      "download": "Download",
+      "downloadAll": "Download all 4"
+    },
     "sheet": {
       "viewLabel": "View",
       "viewNormal": "Normal",
