@@ -103,9 +103,10 @@ export function AccountantButton({ year, month }: { year: number; month: number 
         type="button"
         onClick={() => setOpen(true)}
         aria-label={t("buttonLabel", { month: monthName })}
-        className="inline-flex h-7 items-center gap-1 rounded border border-[#4b3d73] bg-white px-2 font-sans text-[13px] font-semibold whitespace-nowrap text-[#2d2350] hover:bg-[#efeaf8]"
+        title={t("buttonLabel", { month: monthName })}
+        className="flex h-[20px] w-full items-center justify-center gap-1.5 rounded-full border border-[#8E7CC3] bg-[#EDE8F7] px-3 font-sans text-[13px] leading-none font-semibold whitespace-nowrap text-[#2D2350] shadow-[0_1px_0_rgba(45,35,80,0.15)] transition-colors hover:border-[#6B58A8] hover:bg-[#DCD2F0] focus-visible:outline-2 focus-visible:outline-[#2D2350]"
       >
-        <Download size={14} aria-hidden="true" />
+        <FileSpreadsheet size={14} aria-hidden="true" />
         {t("button")}
       </button>
       <SidePanel

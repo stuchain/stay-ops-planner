@@ -1068,7 +1068,11 @@ export function ExcelSheet({
                       if (!cancelled && i > 11) return null;
                       if (!cancelled && i === 11) {
                         return (
-                          <td key={c.field} colSpan={4} className={cn(cell, "bg-white px-1.5 text-left")}>
+                          <td
+                            key={c.field}
+                            colSpan={4}
+                            className={cn(cell, thickRight, "bg-white px-1 py-0 align-middle")}
+                          >
                             <AccountantButton year={ledger.year} month={line.month} />
                           </td>
                         );
@@ -1096,11 +1100,7 @@ export function ExcelSheet({
                         </td>
                       );
                     })}
-                    <td className={cn(cell, "border-r-0 px-1")}>
-                      {line.month !== CANCELLED_MONTH ? (
-                        <AccountantButton year={ledger.year} month={line.month} />
-                      ) : null}
-                    </td>
+                    <td className={cn(cell, "border-r-0")} />
                     {addedColumns.map((c) => (
                       <td key={c.id} className={cn(cell, "bg-white")} />
                     ))}
